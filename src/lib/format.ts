@@ -1,8 +1,20 @@
 import { appConfig } from '../config/appConfig';
 
+export function quotaAmount(quota: number): number {
+  return quota / appConfig.quotaPerUnit;
+}
+
 export function formatQuota(quota: number): string {
-  const amount = quota / appConfig.quotaPerUnit;
+  const amount = quotaAmount(quota);
   return `$${amount.toFixed(2)}`;
+}
+
+export function formatCny(quota: number): string {
+  return `¥${quotaAmount(quota).toFixed(2)}`;
+}
+
+export function isLowBalance(quota: number): boolean {
+  return quotaAmount(quota) < appConfig.lowBalanceThreshold;
 }
 
 export function formatUsd(amount: number, digits = 2): string {

@@ -9,6 +9,18 @@ export const demoUser: UserProfile = {
   usedQuota: 8750000,
 };
 
+/** 仅在 ?demoLowBalance=1 时使用，方便预览低余额提醒。默认演示余额仍是 ¥128.50。 */
+export const demoLowBalanceUser: UserProfile = {
+  ...demoUser,
+  quota: 1600000,
+};
+
+export function resolveDemoUser(): UserProfile {
+  if (typeof window === 'undefined') return demoUser;
+  const previewLow = new URLSearchParams(window.location.search).get('demoLowBalance') === '1';
+  return previewLow ? demoLowBalanceUser : demoUser;
+}
+
 export const demoApiKey = 'sk-qingbox-demo-7f3a9c21e8b4';
 
 export const demoTools: ToolDetection = {

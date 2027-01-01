@@ -14,7 +14,7 @@ import {
 import { appConfig } from '../config/appConfig';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
-import { formatQuota } from '../lib/format';
+import { formatQuota, isLowBalance } from '../lib/format';
 import type { PageId } from '../types';
 import { Logo } from './Logo';
 
@@ -50,6 +50,7 @@ export function Sidebar() {
   const { theme, toggleTheme } = useTheme();
   const name = user?.displayName || user?.username || '未登录';
   const initial = name.slice(0, 1).toUpperCase();
+  const lowBalance = Boolean(user && isLowBalance(user.quota));
 
   return (
     <aside className="flex w-[236px] shrink-0 flex-col border-r border-line bg-sidebar">
@@ -98,6 +99,9 @@ export function Sidebar() {
                       <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-accent">
                         {enabledPluginIds.length}
                       </span>
+                    ) : null}
+                    {item.id === 'account' && lowBalance ? (
+                      <span className="h-2 w-2 rounded-full bg-amber-500" title="余额偏低" />
                     ) : null}
                   </button>
                 );

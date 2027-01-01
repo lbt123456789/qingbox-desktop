@@ -11,15 +11,44 @@ pub struct TogglePluginResult {
     pub ok: bool,
     pub backup: Option<String>,
     pub message: String,
+    pub configured_fields: Vec<String>,
 }
 
-pub fn list_enabled() -> Result<Vec<String>, String> {
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginListResult {
+    pub enabled_ids: Vec<String>,
+    pub configured_fields: HashMap<String, Vec<String>>,
+    pub env: HashMap<String, HashMap<String, String>>,
+}
+
+pub fn list_plugins() -> Result<PluginListResult, String> {
     let path = config_path()?;
     if !path.exists() {
-        return Ok(Vec::new());
+        return Ok(PluginListResult {
+            enabled_ids: Vec::new(),
+            configured_fields: HashMap::new(),
+            env: HashMap::new(),
+        });
     }
     let content = fs::read_to_string(&path).map_err(|e| format!("读取 Codex 配置失败：{e}"))?;
-    Ok(enabled_ids(&content))
+    let enabled_ids = enabled_ids(&content);
+    let env = read_plugin_envs(&content);
+    let mut configured_fields = HashMap::new();
+    for (plugin_id, values) in &env {
+        let mut keys: Vec<String> = values
+            .iter()
+            .filter(|(_, value)| !value.trim().is_empty())
+            .map(|(key, _)| key.clone())
+            .collect();
+        keys.sort();
+        configured_fields.insert(plugin_id.clone(), keys);
+    }
+    Ok(PluginListResult {
+        enabled_ids,
+        configured_fields,
+        env,
+    })
 }
 
 pub fn toggle(
@@ -73,6 +102,15 @@ pub fn toggle(
     };
 
     fs::write(&path, next).map_err(|e| format!("写入 Codex 配置失败：{e}"))?;
+    let mut configured_fields: Vec<String> = if enabled {
+        env.iter()
+            .filter(|(_, value)| !value.trim().is_empty())
+            .map(|(key, _)| key.clone())
+            .collect()
+    } else {
+        Vec::new()
+    };
+    configured_fields.sort();
     Ok(TogglePluginResult {
         ok: true,
         backup,
@@ -81,6 +119,7 @@ pub fn toggle(
         } else {
             "已关闭插件，并自动备份原配置。".into()
         },
+        configured_fields,
     })
 }
 
@@ -98,6 +137,52 @@ fn sanitize_id(plugin_id: &str) -> Result<String, String> {
         return Err("插件标识无效。".into());
     }
     Ok(id.to_string())
+}
+
+fn read_plugin_envs(content: &str) -> HashMap<String, HashMap<String, String>> {
+    let mut envs: HashMap<String, HashMap<String, String>> = HashMap::new();
+    let mut current: Option<String> = None;
+
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            current = trimmed
+                .strip_prefix("[mcp_servers.")
+                .and_then(|rest| rest.strip_suffix(".env]"))
+                .filter(|id| !id.is_empty() && !id.contains('.'))
+                .map(|id| id.to_string());
+            continue;
+        }
+        let Some(plugin_id) = current.as_ref() else {
+            continue;
+        };
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let Some((key, raw)) = trimmed.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if key.is_empty() || !key.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
+            continue;
+        }
+        envs.entry(plugin_id.clone())
+            .or_default()
+            .insert(key.to_string(), unquote_toml(raw.trim()));
+    }
+
+    envs
+}
+
+fn unquote_toml(value: &str) -> String {
+    let trimmed = value.trim();
+    if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
+        trimmed[1..trimmed.len() - 1]
+            .replace("\\\"", "\"")
+            .replace("\\\\", "\\")
+    } else {
+        trimmed.to_string()
+    }
 }
 
 fn enabled_ids(content: &str) -> Vec<String> {

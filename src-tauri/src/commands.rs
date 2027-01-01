@@ -3,7 +3,8 @@ use crate::detect::{self, ToolDetection};
 use crate::diagnostics::{self, DiagnosticItem};
 use crate::http_client::{self, HttpRequest, HttpResponse};
 use crate::launch::{self, ActionResult};
-use crate::mcp_plugins::{self, TogglePluginResult};
+use crate::mcp_plugins::{self, PluginListResult, TogglePluginResult};
+use crate::runtimes::{self, RuntimeStatus};
 use std::collections::HashMap;
 use crate::scenario::{self, SampleFile, ScenarioRunResult};
 
@@ -89,8 +90,13 @@ pub fn run_scenario_task(folder: String, engine: String, prompt: String) -> Resu
 }
 
 #[tauri::command]
-pub fn list_codex_mcp_plugins() -> Result<Vec<String>, String> {
-    mcp_plugins::list_enabled()
+pub fn check_plugin_runtimes() -> Vec<RuntimeStatus> {
+    runtimes::check_plugin_runtimes()
+}
+
+#[tauri::command]
+pub fn list_codex_mcp_plugins() -> Result<PluginListResult, String> {
+    mcp_plugins::list_plugins()
 }
 
 #[tauri::command]

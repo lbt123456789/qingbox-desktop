@@ -6,6 +6,7 @@ mod http_client;
 mod launch;
 mod mcp_plugins;
 mod paths;
+mod runtimes;
 mod scenario;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -29,6 +30,7 @@ pub fn run() {
             commands::prepare_sample_workspace,
             commands::export_markdown_file,
             commands::run_scenario_task,
+            commands::check_plugin_runtimes,
             commands::list_codex_mcp_plugins,
             commands::toggle_codex_mcp_plugin,
         ])

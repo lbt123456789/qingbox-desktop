@@ -11,16 +11,20 @@ import {
   X,
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
+import { PluginConfigModal } from '../components/PluginConfigModal';
+import { RuntimeHealthBar } from '../components/RuntimeHealthBar';
 import { useApp } from '../context/AppContext';
 import {
   CAPABILITY_PLUGINS,
   PLUGIN_FILTERS,
   RECOMMENDED_PLUGIN_IDS,
+  isPluginConfigured,
   pluginToml,
   type CapabilityPlugin,
   type PluginFilter,
 } from '../data/pluginRegistry';
-import { loadPluginEnv, savePluginEnv, togglePlugin } from '../lib/plugins';
+import { listPluginState, savePluginEnv, togglePlugin } from '../lib/plugins';
+import { runtimeReady, type RuntimeStatus } from '../lib/runtimes';
 import { isTauriRuntime, restartToolNative } from '../lib/tauri';
 
 const ICONS = {
@@ -55,13 +59,20 @@ export function PluginsPage() {
   const [filter, setFilter] = useState<PluginFilter>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [detail, setDetail] = useState<CapabilityPlugin | null>(null);
+  const [configPlugin, setConfigPlugin] = useState<CapabilityPlugin | null>(null);
+  const [configEnabling, setConfigEnabling] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [needsRestart, setNeedsRestart] = useState(false);
-  const [envMap, setEnvMap] = useState<Record<string, Record<string, string>>>(() => loadPluginEnv());
+  const [envMap, setEnvMap] = useState<Record<string, Record<string, string>>>({});
+  const [runtimes, setRuntimes] = useState<RuntimeStatus[]>([]);
 
   useEffect(() => {
     void refreshPlugins();
-  }, [refreshPlugins]);
+    void listPluginState(demo).then((state) => {
+      setEnvMap(state.env);
+      setEnabledPluginIds(state.enabledIds);
+    });
+  }, [demo, refreshPlugins, setEnabledPluginIds]);
 
   useEffect(() => {
     if (!focusPluginId) return;
@@ -78,10 +89,19 @@ export function PluginsPage() {
     });
   }, [enabledPluginIds, filter]);
 
+  function openConfig(plugin: CapabilityPlugin, enabling: boolean) {
+    setConfigPlugin(plugin);
+    setConfigEnabling(enabling);
+  }
+
   async function applyToggle(plugin: CapabilityPlugin, enabled: boolean) {
+    const env = envMap[plugin.id] ?? {};
+    if (enabled && plugin.configFields?.length && !isPluginConfigured(plugin, env)) {
+      openConfig(plugin, true);
+      return;
+    }
     setBusyId(plugin.id);
     try {
-      const env = envMap[plugin.id] ?? {};
       await togglePlugin(plugin, enabled, env, demo);
       const next = enabled
         ? Array.from(new Set([...enabledPluginIds, plugin.id]))
@@ -100,17 +120,46 @@ export function PluginsPage() {
     }
   }
 
+  async function saveConfig(plugin: CapabilityPlugin, env: Record<string, string>, enableAfter: boolean) {
+    setBusyId(plugin.id);
+    try {
+      savePluginEnv(plugin.id, env);
+      setEnvMap((current) => ({ ...current, [plugin.id]: env }));
+      const shouldEnable = enableAfter || enabledPluginIds.includes(plugin.id);
+      if (shouldEnable) {
+        await togglePlugin(plugin, true, env, demo);
+        setEnabledPluginIds(Array.from(new Set([...enabledPluginIds, plugin.id])));
+        setNeedsRestart(true);
+        setBanner(`已保存「${plugin.name}」配置并开启插件，原配置已自动备份`);
+      } else {
+        showToast('插件参数已保存', 'success');
+      }
+      setConfigPlugin(null);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '保存插件配置失败', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function enableRecommended() {
     setBusyId('recommended');
     try {
       for (const id of RECOMMENDED_PLUGIN_IDS) {
         const plugin = CAPABILITY_PLUGINS.find((item) => item.id === id);
         if (!plugin || enabledPluginIds.includes(id)) continue;
-        await togglePlugin(plugin, true, envMap[id] ?? {}, demo);
+        const env = envMap[id] ?? {};
+        if (plugin.configFields?.length && !isPluginConfigured(plugin, env)) {
+          openConfig(plugin, true);
+          continue;
+        }
+        await togglePlugin(plugin, true, env, demo);
       }
       await refreshPlugins();
+      const state = await listPluginState(demo);
+      setEnabledPluginIds(state.enabledIds);
       setNeedsRestart(true);
-      setBanner('已开启推荐 3 件套，并自动备份原配置');
+      setBanner('已开启推荐插件，并自动备份原配置');
     } catch (error) {
       showToast(error instanceof Error ? error.message : '一键满配失败', 'error');
     } finally {
@@ -153,6 +202,8 @@ export function PluginsPage() {
         }
       />
 
+      <RuntimeHealthBar onStatus={setRuntimes} />
+
       {banner ? (
         <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3">
           <div className="text-[13px] text-ink">{banner}</div>
@@ -181,6 +232,8 @@ export function PluginsPage() {
         {visible.map((plugin) => {
           const Icon = ICONS[plugin.id as keyof typeof ICONS] ?? Globe;
           const enabled = enabledPluginIds.includes(plugin.id);
+          const configured = isPluginConfigured(plugin, envMap[plugin.id] ?? {});
+          const runtimeMissing = runtimes.length > 0 && !runtimeReady(runtimes, plugin.requiredRuntime);
           return (
             <article key={plugin.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
               <div className={`relative h-24 overflow-hidden bg-gradient-to-br ${COVERS[plugin.id]}`}>
@@ -213,6 +266,11 @@ export function PluginsPage() {
                   <span className="text-[11px] text-faint">{plugin.category}</span>
                 </div>
                 <p className="mt-2 text-[13px] leading-6 text-muted">{plugin.benefit}</p>
+                {runtimeMissing ? (
+                  <div className="mt-2 inline-flex w-fit rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                    需先安装 {plugin.requiredRuntime === 'uv' ? 'uv' : 'Node.js / npx'}
+                  </div>
+                ) : null}
                 <div className="mt-3 rounded-xl bg-canvas px-3 py-2 text-[12px] leading-5 text-muted">
                   开启后试试问：{plugin.examples[0]}
                 </div>
@@ -220,10 +278,20 @@ export function PluginsPage() {
                   <div className="flex items-center gap-1.5">
                     {plugin.tools.includes('codex') ? <ToolBadge label="Codex" /> : null}
                     {plugin.tools.includes('deepseek-harness') ? <ToolBadge label="DeepSeek" /> : null}
+                    {plugin.configFields?.length && configured ? (
+                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-accent">已配置</span>
+                    ) : null}
                   </div>
-                  <button type="button" className="btn-ghost" onClick={() => setDetail(plugin)}>
-                    配置 / 详情
-                  </button>
+                  <div className="flex items-center gap-1">
+                    {plugin.configFields?.length ? (
+                      <button type="button" className="btn-ghost" onClick={() => openConfig(plugin, !enabled)}>
+                        配置
+                      </button>
+                    ) : null}
+                    <button type="button" className="btn-ghost" onClick={() => setDetail(plugin)}>
+                      {plugin.configFields?.length ? '详情' : '配置 / 详情'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
@@ -241,6 +309,17 @@ export function PluginsPage() {
             setEnvMap((current) => ({ ...current, [detail.id]: env }));
             showToast('插件参数已保存，重新开启后写入配置。', 'success');
           }}
+        />
+      ) : null}
+
+      {configPlugin ? (
+        <PluginConfigModal
+          plugin={configPlugin}
+          env={envMap[configPlugin.id] ?? {}}
+          enabling={configEnabling}
+          busy={busyId !== null}
+          onClose={() => setConfigPlugin(null)}
+          onSave={(env) => void saveConfig(configPlugin, env, configEnabling)}
         />
       ) : null}
     </div>

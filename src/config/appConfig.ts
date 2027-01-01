@@ -35,6 +35,9 @@ export const appConfig = {
   quotaPerUnit: 500000,
   quotaUnitLabel: '美元',
 
+  /** 余额低于该金额（元）时，显示低余额提醒并引导支付宝充值 */
+  lowBalanceThreshold: 5,
+
   announcement: {
     enabled: true,
     text: '欢迎使用 QingBox 桌面端。完成账号登录、官方工具安装与接入后，即可开始使用。',

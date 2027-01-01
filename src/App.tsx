@@ -1,4 +1,5 @@
 import { CommandPalette } from './components/CommandPalette';
+import { LowBalanceBanner } from './components/LowBalanceBanner';
 import { Sidebar } from './components/Sidebar';
 import { Toast } from './components/Toast';
 import { useApp } from './context/AppContext';
@@ -29,6 +30,8 @@ export default function App() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+      <LowBalanceBanner />
       <main className="min-w-0 flex-1 overflow-auto px-8 py-7">
         {page === 'dashboard' ? <DashboardPage /> : null}
         {page === 'tools' ? <ToolsPage /> : null}
@@ -37,6 +40,7 @@ export default function App() {
         {page === 'account' ? <AccountPage /> : null}
         {page === 'diagnostics' ? <DiagnosticsPage /> : null}
       </main>
+      </div>
       <CommandPalette />
       <Toast />
     </div>

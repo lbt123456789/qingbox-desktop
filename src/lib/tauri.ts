@@ -96,8 +96,25 @@ export async function runScenarioTaskNative(
   return invokeCommand('run_scenario_task', { folder, engine, prompt });
 }
 
-export async function listCodexMcpPluginsNative(): Promise<string[]> {
-  return invokeCommand<string[]>('list_codex_mcp_plugins');
+export async function checkPluginRuntimesNative(): Promise<
+  Array<{
+    id: string;
+    label: string;
+    installed: boolean;
+    version: string | null;
+    installCommand: string;
+    downloadUrl: string;
+  }>
+> {
+  return invokeCommand('check_plugin_runtimes');
+}
+
+export async function listCodexMcpPluginsNative(): Promise<{
+  enabledIds: string[];
+  configuredFields: Record<string, string[]>;
+  env: Record<string, Record<string, string>>;
+}> {
+  return invokeCommand('list_codex_mcp_plugins');
 }
 
 export async function toggleCodexMcpPluginNative(
@@ -106,7 +123,7 @@ export async function toggleCodexMcpPluginNative(
   command: string,
   args: string[],
   env: Record<string, string>,
-): Promise<{ ok: boolean; backup: string | null; message: string }> {
+): Promise<{ ok: boolean; backup: string | null; message: string; configuredFields: string[] }> {
   return invokeCommand('toggle_codex_mcp_plugin', { pluginId, enabled, command, args, env });
 }
 

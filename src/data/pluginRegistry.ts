@@ -1,6 +1,7 @@
 export type PluginTool = 'codex' | 'deepseek-harness';
 export type PluginFilter = 'all' | 'enabled' | 'system' | 'office';
 export type PluginBadge = '热门' | '推荐';
+export type PluginRuntime = 'npx' | 'uv' | 'none';
 
 export interface PluginEnvField {
   key: string;
@@ -8,6 +9,16 @@ export interface PluginEnvField {
   placeholder: string;
   secret?: boolean;
   asArg?: boolean;
+}
+
+export interface PluginConfigField {
+  key: string;
+  label: string;
+  placeholder: string;
+  helper?: string;
+  secret?: boolean;
+  required?: boolean;
+  input?: 'text' | 'password' | 'url';
 }
 
 export interface CapabilityPlugin {
@@ -23,7 +34,9 @@ export interface CapabilityPlugin {
   tools: PluginTool[];
   command: string;
   args: string[];
+  requiredRuntime: PluginRuntime;
   envFields?: PluginEnvField[];
+  configFields?: PluginConfigField[];
   recommended?: boolean;
 }
 
@@ -54,6 +67,7 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     tools: ['codex', 'deepseek-harness'],
     command: 'npx',
     args: ['-y', '@wonderwhy-er/desktop-commander@latest'],
+    requiredRuntime: 'npx',
     recommended: true,
   },
   {
@@ -73,6 +87,7 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     tools: ['codex', 'deepseek-harness'],
     command: 'npx',
     args: ['-y', '@playwright/mcp@latest'],
+    requiredRuntime: 'npx',
     recommended: true,
   },
   {
@@ -82,7 +97,7 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     filterGroup: 'system',
     badge: '推荐',
     benefit: '查询最新价格、行业动态和竞品公开资料。',
-    summary: '基于 DuckDuckGo 搜索 MCP，无需额外搜索密钥，即可让 Codex 检索公开网页上的新信息。',
+    summary: '填写搜索 API Key 后，让 Codex 检索公开网页上的新信息。密钥只写入本机 Codex 配置。',
     capabilities: [
       '搜索公开网页并返回标题、摘要和链接',
       '对比多个来源里的价格或发布时间',
@@ -91,8 +106,20 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     examples: ['查一下这款耳机今天的公开售价区间', '搜最近一周关于跨境物流时效的公开报道'],
     tools: ['codex', 'deepseek-harness'],
     command: 'npx',
-    args: ['-y', 'duckduckgo-websearch'],
+    args: ['-y', 'tavily-mcp@latest'],
+    requiredRuntime: 'npx',
     recommended: true,
+    configFields: [
+      {
+        key: 'TAVILY_API_KEY',
+        label: '搜索 API Key（Tavily / Brave）',
+        placeholder: '粘贴你在 Tavily 或 Brave 申请到的密钥',
+        helper: '还没有密钥时，可先到 tavily.com 或 brave.com/search/api 免费申请。密钥只保存在这台电脑上。',
+        secret: true,
+        required: true,
+        input: 'password',
+      },
+    ],
   },
   {
     id: 'office-files',
@@ -111,6 +138,7 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     tools: ['codex', 'deepseek-harness'],
     command: 'npx',
     args: ['-y', '@modelcontextprotocol/server-filesystem'],
+    requiredRuntime: 'npx',
     envFields: [
       {
         key: 'ALLOWED_DIR',
@@ -136,6 +164,7 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     tools: ['codex', 'deepseek-harness'],
     command: 'npx',
     args: ['-y', '@upstash/context7-mcp'],
+    requiredRuntime: 'npx',
   },
   {
     id: 'im-connector',
@@ -143,35 +172,81 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     category: '团队协作',
     filterGroup: 'office',
     benefit: '把整理好的日报、周报和任务结果发给团队。',
-    summary: '基于飞书官方 MCP。填写应用凭证后，可把整理结果推送到飞书。企业微信需使用对应企业已开通的应用。',
+    summary: '填写飞书或企业微信群机器人的 Webhook 地址后，可把整理结果推送到对应群聊。地址只写入本机 Codex 配置。',
     capabilities: [
-      '在授权范围内读取和发送飞书消息',
-      '把日报、周报草稿发给指定会话',
-      '凭证只写入本机 Codex 配置，不会上传到 QingBox',
+      '把日报、周报草稿发到已配置的群机器人',
+      '支持飞书和企业微信的自定义机器人地址',
+      '地址和签名密钥只写入本机，不会上传到 QingBox',
     ],
-    examples: ['把这份周报摘要发到项目群', '查看我今天飞书里未读的任务提醒'],
+    examples: ['把这份周报摘要发到项目群', '把今天的待办整理结果发到企业微信群'],
     tools: ['codex'],
     command: 'npx',
-    args: ['-y', '@larksuiteoapi/lark-mcp', 'mcp'],
-    envFields: [
-      { key: 'APP_ID', label: 'App ID', placeholder: 'cli_xxxx' },
-      { key: 'APP_SECRET', label: 'App Secret', placeholder: '应用密钥', secret: true },
+    args: ['-y', 'codebell'],
+    requiredRuntime: 'npx',
+    configFields: [
+      {
+        key: 'WEBHOOK_URL',
+        label: '飞书 / 企微机器人 Webhook 地址',
+        placeholder: 'https://open.feishu.cn/open-apis/bot/v2/hook/...',
+        helper: '在飞书或企业微信群设置里添加自定义机器人，复制完整的 Webhook 地址即可。',
+        required: true,
+        input: 'url',
+      },
+      {
+        key: 'BOT_SIGN_SECRET',
+        label: '签名密钥（可选）',
+        placeholder: '如果机器人开启了签名校验，再填写这一项',
+        helper: '没有开启签名校验时可以留空。',
+        secret: true,
+        required: false,
+        input: 'password',
+      },
     ],
   },
 ];
 
+export function pluginLaunchFields(plugin: CapabilityPlugin): Array<PluginEnvField | PluginConfigField> {
+  return [...(plugin.envFields ?? []), ...(plugin.configFields ?? [])];
+}
+
+export function requiredConfigFields(plugin: CapabilityPlugin): PluginConfigField[] {
+  return (plugin.configFields ?? []).filter((field) => field.required !== false);
+}
+
+export function isPluginConfigured(plugin: CapabilityPlugin, env: Record<string, string> = {}): boolean {
+  const required = requiredConfigFields(plugin);
+  if (required.length === 0) return true;
+  return required.every((field) => Boolean(env[field.key]?.trim()));
+}
+
+export function resolvePluginCommand(plugin: CapabilityPlugin, env: Record<string, string> = {}): {
+  command: string;
+  args: string[];
+} {
+  if (plugin.id === 'web-search' && looksLikeBraveKey(env.TAVILY_API_KEY)) {
+    return { command: 'npx', args: ['-y', '@modelcontextprotocol/server-brave-search'] };
+  }
+  return { command: plugin.command, args: [...plugin.args] };
+}
+
 export function pluginToml(plugin: CapabilityPlugin, env: Record<string, string> = {}): string {
-  const args = [...plugin.args];
+  const launch = resolvePluginCommand(plugin, env);
+  const args = [...launch.args];
   const envLines: string[] = [];
-  for (const field of plugin.envFields ?? []) {
+  for (const field of pluginLaunchFields(plugin)) {
     const value = env[field.key]?.trim();
     if (!value) continue;
-    if (field.asArg) args.push(value);
+    if ('asArg' in field && field.asArg) args.push(value);
     else envLines.push(`${field.key} = "${value.replace(/"/g, '\\"')}"`);
+  }
+  for (const [key, value] of Object.entries(mappedPluginEnv(plugin, env))) {
+    if (!envLines.some((line) => line.startsWith(`${key} = `))) {
+      envLines.push(`${key} = "${value.replace(/"/g, '\\"')}"`);
+    }
   }
   const lines = [
     `[mcp_servers.${plugin.id}]`,
-    `command = "${plugin.command}"`,
+    `command = "${launch.command}"`,
     `args = [${args.map((item) => `"${item.replace(/"/g, '\\"')}"`).join(', ')}]`,
     'startup_timeout_sec = 60',
   ];
@@ -179,4 +254,39 @@ export function pluginToml(plugin: CapabilityPlugin, env: Record<string, string>
     lines.push('', `[mcp_servers.${plugin.id}.env]`, ...envLines);
   }
   return lines.join('\n');
+}
+
+export function mappedPluginEnv(plugin: CapabilityPlugin, env: Record<string, string>): Record<string, string> {
+  const mapped: Record<string, string> = {};
+  if (plugin.id === 'web-search') {
+    const key = env.TAVILY_API_KEY?.trim();
+    if (key && looksLikeBraveKey(key)) mapped.BRAVE_API_KEY = key;
+  }
+  if (plugin.id === 'im-connector') {
+    const url = env.WEBHOOK_URL?.trim();
+    if (url) {
+      if (isFeishuWebhook(url)) mapped.FEISHU_WEBHOOK_URL = url;
+      else if (isWecomWebhook(url)) mapped.WECHAT_WEBHOOK_URL = url;
+      else {
+        mapped.FEISHU_WEBHOOK_URL = url;
+        mapped.WECHAT_WEBHOOK_URL = url;
+      }
+    }
+    const secret = env.BOT_SIGN_SECRET?.trim();
+    if (secret) mapped.FEISHU_BOT_SECRET = secret;
+  }
+  return mapped;
+}
+
+function looksLikeBraveKey(value?: string): boolean {
+  const key = value?.trim() ?? '';
+  return /^BSA/i.test(key);
+}
+
+function isFeishuWebhook(url: string): boolean {
+  return /feishu\.cn|larksuite\.com|larkoffice\.com/i.test(url);
+}
+
+function isWecomWebhook(url: string): boolean {
+  return /weixin\.qq\.com|wecom/i.test(url);
 }

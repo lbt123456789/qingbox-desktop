@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { appConfig } from '../config/appConfig';
 import * as api from '../lib/api';
-import { demoApiKey, demoLogs, demoRecharges, demoTools, demoUser } from '../lib/demo';
+import { demoApiKey, demoLogs, demoRecharges, demoTools, resolveDemoUser } from '../lib/demo';
 import { normalizeRouteUrl, resolveRoutes, type ServiceRoute } from '../lib/routes';
 import {
   clearSession,
@@ -255,7 +255,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshAccount = useCallback(async () => {
     if (!session) return;
     if (session.mode === 'demo') {
-      setUser((current) => current ?? demoUser);
+      setUser(resolveDemoUser());
       setApiKey((current) => current || demoApiKey);
       setBackendOnline(false);
       return;
@@ -282,10 +282,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       mode: 'demo',
       serverUrl,
       token: 'demo-token',
-      userId: demoUser.id,
+      userId: resolveDemoUser().id,
     };
     persistSession(next);
-    setUser(demoUser);
+    setUser(resolveDemoUser());
     setApiKey(demoApiKey);
     saveApiKey(demoApiKey);
     setTools(demoTools);
@@ -437,7 +437,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSession(stored);
       setApiKey(loadApiKey());
       if (stored.mode === 'demo') {
-        setUser(demoUser);
+        setUser(resolveDemoUser());
         setTools(demoTools);
         setLogs(demoLogs);
         setRecharges(demoRecharges);
