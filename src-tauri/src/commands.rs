@@ -57,6 +57,11 @@ pub async fn check_backend(server_url: String) -> Result<HttpResponse, String> {
 }
 
 #[tauri::command]
+pub async fn probe_route_latency(url: String) -> http_client::RouteLatency {
+    http_client::probe_route_latency(&url).await
+}
+
+#[tauri::command]
 pub async fn http_request(request: HttpRequest) -> Result<HttpResponse, String> {
     http_client::send(request).await
 }

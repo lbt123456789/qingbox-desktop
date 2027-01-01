@@ -10,14 +10,17 @@ import {
 import { appConfig } from '../config/appConfig';
 import * as api from '../lib/api';
 import { demoApiKey, demoLogs, demoRecharges, demoTools, demoUser } from '../lib/demo';
+import { normalizeRouteUrl, resolveRoutes, type ServiceRoute } from '../lib/routes';
 import {
   clearSession,
   dismissAnnouncement,
   isAnnouncementDismissed,
+  loadActiveRoute,
   loadApiKey,
-  loadServerUrl,
   loadSession,
+  saveActiveRoute,
   saveApiKey,
+  saveRouteUrls,
   saveServerUrl,
   saveSession,
 } from '../lib/storage';
@@ -52,8 +55,12 @@ interface AppContextValue {
   announcementVisible: boolean;
   toast: ToastState | null;
   serverUrl: string;
+  routes: ServiceRoute[];
+  activeRouteId: string;
   setPage: (page: PageId) => void;
   setServerUrl: (url: string) => void;
+  setActiveRoute: (routeId: string) => void;
+  saveRouteUrl: (routeId: string, url: string) => void;
   showToast: (message: string, tone?: ToastState['tone']) => void;
   hideAnnouncement: () => void;
   enterDemo: () => Promise<void>;
@@ -93,7 +100,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     appConfig.announcement.enabled && !isAnnouncementDismissed(),
   );
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [serverUrl, setServerUrlState] = useState(loadServerUrl(appConfig.defaultServerUrl));
+  const [routes, setRoutes] = useState<ServiceRoute[]>(() => resolveRoutes());
+  const [activeRouteId, setActiveRouteId] = useState(() => {
+    const stored = loadActiveRoute(appConfig.routes[0].id);
+    return appConfig.routes.some((route) => route.id === stored) ? stored : appConfig.routes[0].id;
+  });
+  const [serverUrl, setServerUrlState] = useState(() => {
+    const initialRoutes = resolveRoutes();
+    const stored = loadActiveRoute(appConfig.routes[0].id);
+    return initialRoutes.find((route) => route.id === stored)?.url || initialRoutes[0]?.url || appConfig.defaultServerUrl;
+  });
   const tauriAvailable = isTauriRuntime();
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
@@ -104,11 +120,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 2800);
   }, []);
 
+  const persistRoutes = useCallback((nextRoutes: ServiceRoute[], nextActiveId: string) => {
+    const active = nextRoutes.find((route) => route.id === nextActiveId) ?? nextRoutes[0];
+    const nextUrl = active?.url || appConfig.defaultServerUrl;
+    setRoutes(nextRoutes);
+    setActiveRouteId(active?.id || appConfig.routes[0].id);
+    setServerUrlState(nextUrl);
+    saveActiveRoute(active?.id || appConfig.routes[0].id);
+    saveServerUrl(nextUrl);
+    saveRouteUrls(Object.fromEntries(nextRoutes.map((route) => [route.id, route.url])));
+    setSession((current) => {
+      if (!current) return current;
+      const nextSession = { ...current, serverUrl: nextUrl };
+      saveSession(nextSession);
+      return nextSession;
+    });
+  }, []);
+
   const setServerUrl = useCallback((url: string) => {
-    const next = url.trim() || appConfig.defaultServerUrl;
+    const next = normalizeRouteUrl(url, appConfig.defaultServerUrl);
+    const nextRoutes = routes.map((route) => (route.id === activeRouteId ? { ...route, url: next } : route));
+    setRoutes(nextRoutes);
+    saveRouteUrls(Object.fromEntries(nextRoutes.map((route) => [route.id, route.url])));
     setServerUrlState(next);
     saveServerUrl(next);
-  }, []);
+    setSession((current) => {
+      if (!current) return current;
+      const nextSession = { ...current, serverUrl: next };
+      saveSession(nextSession);
+      return nextSession;
+    });
+  }, [activeRouteId, routes]);
+
+  const setActiveRoute = useCallback((routeId: string) => {
+    if (!routes.some((route) => route.id === routeId)) return;
+    persistRoutes(routes, routeId);
+  }, [persistRoutes, routes]);
+
+  const saveRouteUrl = useCallback((routeId: string, url: string) => {
+    const fallback = appConfig.routes.find((route) => route.id === routeId)?.url || appConfig.defaultServerUrl;
+    const nextRoutes = routes.map((route) =>
+      route.id === routeId ? { ...route, url: normalizeRouteUrl(url, fallback) } : route,
+    );
+    persistRoutes(nextRoutes, activeRouteId);
+  }, [activeRouteId, persistRoutes, routes]);
 
   const refreshTools = useCallback(async () => {
     if (session?.mode === 'demo' || !tauriAvailable) {
@@ -336,7 +391,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const stored = loadSession<AuthSession>();
     if (stored) {
       setSession(stored);
-      setServerUrlState(stored.serverUrl || serverUrl);
       setApiKey(loadApiKey());
       if (stored.mode === 'demo') {
         setUser(demoUser);
@@ -398,8 +452,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       announcementVisible,
       toast,
       serverUrl,
+      routes,
+      activeRouteId,
       setPage,
       setServerUrl,
+      setActiveRoute,
+      saveRouteUrl,
       showToast,
       hideAnnouncement: () => {
         dismissAnnouncement();
@@ -437,8 +495,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshTools,
       register,
       sendCode,
+      activeRouteId,
+      routes,
+      saveRouteUrl,
       serverUrl,
       session,
+      setActiveRoute,
       setServerUrl,
       showToast,
       syncKey,

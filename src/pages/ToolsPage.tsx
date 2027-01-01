@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import { Download, RefreshCw, Settings2 } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Activity, Download, RefreshCw, Settings2 } from 'lucide-react';
 import { appConfig } from '../config/appConfig';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
 import { ClaudeBadge, CodexBadge, DshBadge } from '../components/ToolIcons';
 import { useApp } from '../context/AppContext';
+import { probeRouteLatency, type RouteLatency, type ServiceRoute } from '../lib/routes';
 import {
   installToolNative,
   isTauriRuntime,
@@ -17,8 +18,23 @@ import {
 } from '../lib/tauri';
 
 export function ToolsPage() {
-  const { tools, apiKey, serverUrl, session, showToast, refreshTools, markToolConfigured, syncKey } = useApp();
+  const {
+    tools,
+    apiKey,
+    serverUrl,
+    routes,
+    activeRouteId,
+    session,
+    showToast,
+    refreshTools,
+    markToolConfigured,
+    syncKey,
+    setActiveRoute,
+    saveRouteUrl,
+  } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
+  const activeRoute = routes.find((route) => route.id === activeRouteId) ?? routes[0];
+  const endpoint = activeRoute?.url || serverUrl;
 
   async function withBusy(key: string, task: () => Promise<void>) {
     setBusy(key);
@@ -44,11 +60,22 @@ export function ToolsPage() {
   const codexInstalled = Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled);
   const dshInstalled = Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled);
 
+  async function applyActiveRoute(tool: 'codex' | 'dsh') {
+    const key = await ensureKey();
+    if (demo) return;
+    if (tool === 'codex') {
+      await writeCodexConfigNative(endpoint, key, appConfig.tools.defaultModel);
+    } else {
+      await writeDshConfigNative(endpoint, key, appConfig.tools.dshDefaultModel);
+    }
+    markToolConfigured(tool);
+  }
+
   return (
     <div>
       <PageHeader
         title="工具中心"
-        subtitle="安装官方工具，写入 QingBox 配置，并打开或重启。"
+        subtitle="选择服务线路，安装官方工具，写入 QingBox 配置，并打开或重启。"
         action={
           <button type="button" className="btn-secondary" onClick={() => void refreshTools()}>
             <RefreshCw size={14} />
@@ -57,7 +84,22 @@ export function ToolsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <RouteSwitcher
+        routes={routes}
+        activeRoute={activeRoute}
+        demo={demo}
+        onSelect={(route) => {
+          if (route.id === activeRouteId) return;
+          setActiveRoute(route.id);
+          showToast(`已切换至 ${route.name}，重新写入配置即可生效`, 'success');
+        }}
+        onSaveUrl={(routeId, url) => {
+          saveRouteUrl(routeId, url);
+          showToast('线路地址已保存', 'success');
+        }}
+      />
+
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <ToolCard
           icon={<CodexBadge />}
           title="Codex"
@@ -76,6 +118,7 @@ export function ToolsPage() {
                   previewOnly('打开 Codex');
                   return;
                 }
+                await applyActiveRoute('codex');
                 const result = await launchToolNative('codex');
                 showToast(result.message, 'success');
                 return;
@@ -87,7 +130,7 @@ export function ToolsPage() {
                   showToast('演示预览已模拟完成 Codex 接入', 'success');
                   return;
                 }
-                const result = await writeCodexConfigNative(serverUrl, key, appConfig.tools.defaultModel);
+                const result = await writeCodexConfigNative(endpoint, key, appConfig.tools.defaultModel);
                 markToolConfigured('codex');
                 showToast(result.message, 'success');
                 await refreshTools();
@@ -111,7 +154,7 @@ export function ToolsPage() {
                 showToast('演示预览已模拟完成 Codex 接入', 'success');
                 return;
               }
-              const result = await writeCodexConfigNative(serverUrl, key, appConfig.tools.defaultModel);
+              const result = await writeCodexConfigNative(endpoint, key, appConfig.tools.defaultModel);
               markToolConfigured('codex');
               showToast(result.message, 'success');
               await refreshTools();
@@ -123,6 +166,7 @@ export function ToolsPage() {
                 previewOnly('重启');
                 return;
               }
+              await applyActiveRoute('codex');
               const result = await restartToolNative('codex');
               showToast(result.message, 'success');
             })
@@ -149,6 +193,7 @@ export function ToolsPage() {
                   previewOnly('打开 DeepSeek Harness');
                   return;
                 }
+                await applyActiveRoute('dsh');
                 const result = tools?.dshDesktopInstalled
                   ? await launchToolNative('dsh')
                   : await startDshWebNative();
@@ -162,7 +207,7 @@ export function ToolsPage() {
                   showToast('演示预览已模拟完成 DeepSeek Harness 配置写入', 'success');
                   return;
                 }
-                const result = await writeDshConfigNative(serverUrl, key, appConfig.tools.dshDefaultModel);
+                const result = await writeDshConfigNative(endpoint, key, appConfig.tools.dshDefaultModel);
                 markToolConfigured('dsh');
                 showToast(result.message, 'success');
                 await refreshTools();
@@ -186,7 +231,7 @@ export function ToolsPage() {
                 showToast('演示预览已模拟完成 DeepSeek Harness 配置写入', 'success');
                 return;
               }
-              const result = await writeDshConfigNative(serverUrl, key, appConfig.tools.dshDefaultModel);
+              const result = await writeDshConfigNative(endpoint, key, appConfig.tools.dshDefaultModel);
               markToolConfigured('dsh');
               showToast(result.message, 'success');
               await refreshTools();
@@ -198,6 +243,7 @@ export function ToolsPage() {
                 previewOnly('重启');
                 return;
               }
+              await applyActiveRoute('dsh');
               const result = tools?.dshDesktopInstalled
                 ? await restartToolNative('dsh')
                 : await startDshWebNative();
@@ -217,6 +263,120 @@ export function ToolsPage() {
         <StatusBadge status="slate" label="即将支持" />
       </div>
     </div>
+  );
+}
+
+function RouteSwitcher({
+  routes,
+  activeRoute,
+  demo,
+  onSelect,
+  onSaveUrl,
+}: {
+  routes: ServiceRoute[];
+  activeRoute?: ServiceRoute;
+  demo: boolean;
+  onSelect: (route: ServiceRoute) => void;
+  onSaveUrl: (routeId: string, url: string) => void;
+}) {
+  const [latency, setLatency] = useState<Record<string, RouteLatency>>({});
+  const [probing, setProbing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  async function refreshLatency() {
+    setProbing(true);
+    try {
+      const entries = await Promise.all(
+        routes.map(async (route) => [route.id, await probeRouteLatency(route, demo)] as const),
+      );
+      setLatency(Object.fromEntries(entries));
+    } finally {
+      setProbing(false);
+    }
+  }
+
+  useEffect(() => {
+    void refreshLatency();
+    // Probe once when the tool center opens, and again after route URLs change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo, routes.map((route) => `${route.id}:${route.url}`).join('|')]);
+
+  return (
+    <section className="rounded-2xl border border-line bg-card px-4 py-3 shadow-card">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-[148px]">
+          <div className="text-[12px] text-muted">当前接入线路</div>
+          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-accent">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+            {activeRoute?.name ?? '线路 1'}
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {routes.map((route) => {
+            const active = route.id === activeRoute?.id;
+            const probe = latency[route.id];
+            const ms = probe?.latencyMs;
+            const tone = !probe ? 'bg-faint' : !probe.ok || ms == null ? 'bg-rose-500' : ms >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+            return (
+              <button
+                key={route.id}
+                type="button"
+                onClick={() => onSelect(route)}
+                className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[12px] transition ${
+                  active ? 'border-accent bg-emerald-500/10 font-medium text-ink' : 'border-line bg-canvas text-muted hover:bg-hover hover:text-ink'
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${tone}`} />
+                <span>{route.name}</span>
+                <span className="text-muted">
+                  {route.label} · {probing ? '测速中' : ms == null ? '--' : `${ms}ms`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="ml-auto flex items-center gap-2">
+          <button type="button" className="btn-ghost" onClick={() => {
+            setDrafts(Object.fromEntries(routes.map((route) => [route.id, route.url])));
+            setEditing((open) => !open);
+          }}>
+            编辑地址
+          </button>
+          <button type="button" className="btn-secondary h-8" disabled={probing} onClick={() => void refreshLatency()}>
+            <Activity size={14} />
+            {probing ? '测速中' : '测速'}
+          </button>
+        </div>
+      </div>
+
+      {editing ? (
+        <div className="mt-3 grid gap-2 border-t border-line pt-3 md:grid-cols-2">
+          {routes.map((route) => (
+            <label key={route.id} className="block text-[12px] text-muted">
+              {route.name} · {route.label}
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  className="input"
+                  value={drafts[route.id] ?? route.url}
+                  onChange={(event) => setDrafts((current) => ({ ...current, [route.id]: event.target.value }))}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary shrink-0"
+                  onClick={() => onSaveUrl(route.id, drafts[route.id] ?? route.url)}
+                >
+                  保存
+                </button>
+              </div>
+              <div className="mt-1 text-[11px] text-faint">{route.description}</div>
+            </label>
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
 }
 

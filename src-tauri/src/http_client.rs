@@ -76,3 +76,44 @@ pub async fn ping(url: &str) -> Result<HttpResponse, String> {
     })
     .await
 }
+
+#[derive(Debug, Serialize)]
+pub struct RouteLatency {
+    pub ok: bool,
+    pub latency_ms: Option<u64>,
+}
+
+pub async fn probe_route_latency(url: &str) -> RouteLatency {
+    let base = url.trim().trim_end_matches('/');
+    if !(base.starts_with("http://") || base.starts_with("https://")) {
+        return RouteLatency {
+            ok: false,
+            latency_ms: None,
+        };
+    }
+
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(3))
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => {
+            return RouteLatency {
+                ok: false,
+                latency_ms: None,
+            }
+        }
+    };
+
+    let started = std::time::Instant::now();
+    match client.get(format!("{base}/api/status")).send().await {
+        Ok(response) => RouteLatency {
+            ok: response.status().is_success(),
+            latency_ms: Some(started.elapsed().as_millis() as u64),
+        },
+        Err(_) => RouteLatency {
+            ok: false,
+            latency_ms: None,
+        },
+    }
+}

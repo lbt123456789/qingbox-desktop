@@ -10,6 +10,27 @@ export const appConfig = {
   /** 默认连接本机 New API（qingbox-api）。上线后可改为 https://api.qydw.men */
   defaultServerUrl: 'http://localhost:3000',
 
+  /**
+   * 服务线路。工具接入与启动会使用当前选中线路的地址。
+   * 上线后只需改这里的 url，或在工具中心保存新的线路地址。
+   */
+  routes: [
+    {
+      id: 'line-1',
+      name: '线路 1',
+      label: '主线路',
+      description: '默认优选节点',
+      url: 'http://localhost:3000',
+    },
+    {
+      id: 'line-2',
+      name: '线路 2',
+      label: '备用线路',
+      description: '高可用备用节点',
+      url: 'http://localhost:3000',
+    },
+  ],
+
   /** New API 额度换算：默认 500000 额度 = 1 美元，可按实际站点调整 */
   quotaPerUnit: 500000,
   quotaUnitLabel: '美元',

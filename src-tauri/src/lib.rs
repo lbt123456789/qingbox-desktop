@@ -22,6 +22,7 @@ pub fn run() {
             commands::start_dsh_web,
             commands::run_diagnostics,
             commands::check_backend,
+            commands::probe_route_latency,
             commands::http_request,
             commands::pick_work_folder,
             commands::prepare_sample_workspace,

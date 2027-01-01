@@ -3,6 +3,8 @@ const KEYS = {
   session: 'qingbox.session',
   announcementDismissed: 'qingbox.announcementDismissed',
   apiKey: 'qingbox.apiKey',
+  activeRoute: 'qingbox.activeRoute',
+  routeUrls: 'qingbox.routeUrls',
 } as const;
 
 export function loadServerUrl(fallback: string): string {
@@ -46,4 +48,27 @@ export function isAnnouncementDismissed(): boolean {
 
 export function dismissAnnouncement(): void {
   localStorage.setItem(KEYS.announcementDismissed, '1');
+}
+
+export function loadActiveRoute(fallback: string): string {
+  return localStorage.getItem(KEYS.activeRoute) || fallback;
+}
+
+export function saveActiveRoute(routeId: string): void {
+  localStorage.setItem(KEYS.activeRoute, routeId);
+}
+
+export function loadRouteUrls(): Record<string, string> {
+  const raw = localStorage.getItem(KEYS.routeUrls);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveRouteUrls(urls: Record<string, string>): void {
+  localStorage.setItem(KEYS.routeUrls, JSON.stringify(urls));
 }
