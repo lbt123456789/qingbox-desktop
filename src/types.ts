@@ -34,6 +34,15 @@ export interface RechargeRecord {
   status: 'credited' | 'pending';
 }
 
+export interface AlipayOrder {
+  orderId: string;
+  recordId: number;
+  amountUsd: number;
+  payUrl?: string;
+  simulated: boolean;
+  status: 'pending' | 'credited';
+}
+
 export interface UsageLog {
   id: number;
   createdAt: number;

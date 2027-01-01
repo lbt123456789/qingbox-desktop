@@ -27,6 +27,7 @@ import {
   isTauriRuntime,
 } from '../lib/tauri';
 import type {
+  AlipayOrder,
   AuthSession,
   PageId,
   ToastState,
@@ -70,7 +71,8 @@ interface AppContextValue {
   refreshLogs: () => Promise<void>;
   refreshRecharges: () => Promise<void>;
   syncKey: () => Promise<string>;
-  redeem: (code: string) => Promise<number>;
+  createAlipayOrder: (amountUsd: number) => Promise<AlipayOrder>;
+  completeAlipayOrder: (order: AlipayOrder) => Promise<void>;
   markToolConfigured: (tool: 'codex' | 'dsh') => void;
 }
 
@@ -266,33 +268,59 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return token.key;
   }, [session]);
 
-  const redeem = useCallback(
-    async (code: string) => {
+  const createAlipayOrder = useCallback(
+    async (amountUsd: number) => {
       if (!session) throw new Error('请先登录');
-      if (session.mode === 'demo') {
-        const added = 5000000;
-        setUser((current) =>
-          current ? { ...current, quota: current.quota + added } : current,
-        );
-        setRecharges((current) => [
-          {
-            id: Date.now(),
-            createdAt: Math.floor(Date.now() / 1000),
-            typeLabel: '充值',
-            method: '兑换码',
-            amountUsd: added / appConfig.quotaPerUnit,
-            status: 'credited',
-          },
-          ...current,
-        ]);
-        return added;
+      const simulated = session.mode === 'demo' || !api.resolveAlipayGateway(session);
+      let orderId = `ALI${Date.now()}`;
+      let payUrl: string | undefined;
+      if (!simulated) {
+        const created = await api.createAlipayPayment(session, amountUsd);
+        orderId = created.orderId;
+        payUrl = created.payUrl;
       }
-      const added = await api.topUp(session, code);
-      await refreshAccount();
-      await refreshRecharges();
-      return added;
+      const recordId = Date.now();
+      setRecharges((current) => [
+        {
+          id: recordId,
+          createdAt: Math.floor(Date.now() / 1000),
+          typeLabel: '充值',
+          method: '支付宝',
+          amountUsd,
+          status: 'pending',
+        },
+        ...current,
+      ]);
+      return {
+        orderId,
+        recordId,
+        amountUsd,
+        payUrl,
+        simulated,
+        status: 'pending' as const,
+      };
     },
-    [refreshAccount, refreshRecharges, session],
+    [session],
+  );
+
+  const completeAlipayOrder = useCallback(
+    async (order: AlipayOrder) => {
+      if (!session) throw new Error('请先登录');
+      if (!order.simulated || session.mode !== 'demo') {
+        throw new Error('请在支付宝完成支付后刷新余额');
+      }
+      setUser((current) =>
+        current
+          ? { ...current, quota: current.quota + Math.round(order.amountUsd * appConfig.quotaPerUnit) }
+          : current,
+      );
+      setRecharges((current) =>
+        current.map((record) =>
+          record.id === order.recordId ? { ...record, status: 'credited' } : record,
+        ),
+      );
+    },
+    [session],
   );
 
   const markToolConfigured = useCallback((tool: 'codex' | 'dsh') => {
@@ -387,7 +415,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshLogs,
       refreshRecharges,
       syncKey,
-      redeem,
+      createAlipayOrder,
+      completeAlipayOrder,
       markToolConfigured,
     }),
     [
@@ -400,7 +429,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markToolConfigured,
       page,
       ready,
-      redeem,
+      completeAlipayOrder,
+      createAlipayOrder,
       refreshAccount,
       refreshLogs,
       refreshRecharges,

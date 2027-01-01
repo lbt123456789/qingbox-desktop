@@ -24,26 +24,31 @@ export const appConfig = {
   support: {
     wechat: '邮件联系后提供',
     email: 'support@qydw.men',
-    rechargeGuide:
-      '如需兑换码，请通过微信或邮件联系晴幼。获取后在本页输入兑换码即可完成充值，余额会立即刷新。',
+    rechargeGuide: '选择充值金额后，使用支付宝完成付款。支付成功后余额会自动刷新。',
   },
 
   /** 充值金额选项，单位为美元，可按实际售卖方案修改 */
   rechargeAmounts: [10, 20, 50, 100, 220, 500, 1000],
 
-  /** 支付方式，可按实际收款方式修改 */
+  /** 当前仅开放支付宝 */
   paymentMethods: [
     {
-      id: 'redeem',
-      name: '兑换码充值（立即到账）',
-      description: '输入兑换码后立即到账',
-    },
-    {
-      id: 'contact',
-      name: '微信 / 支付宝（联系晴幼获取兑换码）',
-      description: '联系晴幼获取兑换码后再完成充值',
+      id: 'alipay',
+      name: '支付宝',
+      description: '使用支付宝完成充值',
     },
   ],
+
+  /**
+   * 支付宝支付网关。
+   * gatewayUrl 留空时，演示预览或网关尚未接入前会创建模拟订单。
+   * 接入后可填写完整地址，或填写相对路径并配合 createOrderPath。
+   */
+  alipay: {
+    gatewayUrl: '',
+    createOrderPath: '/api/user/pay',
+    paymentMethod: 'alipay',
+  },
 
   tools: {
     defaultModel: 'gpt-4o',

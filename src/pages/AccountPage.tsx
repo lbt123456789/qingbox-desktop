@@ -1,29 +1,27 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronRight,
-  Circle,
   Copy,
   Eye,
   EyeOff,
-  MessageCircle,
   RefreshCw,
-  Ticket,
-  Wallet,
   X,
 } from 'lucide-react';
 import { appConfig } from '../config/appConfig';
-import { BalanceWaveCard, MethodIcon } from '../components/BalanceWaveCard';
+import { AlipayBadge } from '../components/AlipayBadge';
+import { BalanceWaveCard } from '../components/BalanceWaveCard';
 import { useApp } from '../context/AppContext';
 import {
   formatQuota,
-  formatQuotaDetail,
   formatShortDate,
   formatTime,
   formatUsd,
   logStatusLabel,
   maskKey,
 } from '../lib/format';
+import { openExternal } from '../lib/tauri';
+import type { AlipayOrder } from '../types';
 
 type AccountTab = 'recharges' | 'usage' | 'apikey';
 type AmountChoice = number | 'custom' | null;
@@ -44,7 +42,8 @@ export function AccountPage() {
     apiKey,
     logs,
     recharges,
-    redeem,
+    createAlipayOrder,
+    completeAlipayOrder,
     syncKey,
     refreshLogs,
     refreshAccount,
@@ -55,13 +54,8 @@ export function AccountPage() {
 
   const [amountChoice, setAmountChoice] = useState<AmountChoice>(null);
   const [customAmount, setCustomAmount] = useState('');
-  const [paymentId, setPaymentId] = useState<(typeof appConfig.paymentMethods)[number]['id']>(
-    appConfig.paymentMethods[0].id,
-  );
   const [tab, setTab] = useState<AccountTab>('recharges');
-  const [redeemOpen, setRedeemOpen] = useState(false);
-  const [contactOpen, setContactOpen] = useState(false);
-  const [code, setCode] = useState('');
+  const [order, setOrder] = useState<AlipayOrder | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -72,25 +66,20 @@ export function AccountPage() {
     return typeof amountChoice === 'number' ? amountChoice : null;
   }, [amountChoice, customAmount]);
   const afterUsd = currentUsd + (selectedUsd ?? 0);
-  const payment = appConfig.paymentMethods.find((item) => item.id === paymentId) ?? appConfig.paymentMethods[0];
+  const payment = appConfig.paymentMethods[0];
 
   const ctaLabel = !selectedUsd
     ? '请选择金额'
-    : payment.id === 'redeem'
-      ? `立即充值 ${formatUsd(selectedUsd, Number.isInteger(selectedUsd) ? 0 : 2)}`
-      : '联系晴幼获取兑换码';
+    : `立即充值 ${formatUsd(selectedUsd, Number.isInteger(selectedUsd) ? 0 : 2)}`;
 
   useEffect(() => {
-    if (!redeemOpen && !contactOpen) return;
+    if (!order) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setRedeemOpen(false);
-        setContactOpen(false);
-      }
+      if (event.key === 'Escape') setOrder(null);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [redeemOpen, contactOpen]);
+  }, [order]);
 
   async function refreshAll() {
     setRefreshing(true);
@@ -101,35 +90,35 @@ export function AccountPage() {
     }
   }
 
-  async function onRedeem(event: FormEvent) {
-    event.preventDefault();
-    if (!code.trim()) {
-      showToast('请输入兑换码', 'error');
+  async function onCta() {
+    if (!selectedUsd) {
+      showToast('请先选择充值金额', 'error');
       return;
     }
     setBusy(true);
     try {
-      const added = await redeem(code.trim());
-      setCode('');
-      setRedeemOpen(false);
-      showToast(`充值成功，已增加 ${formatQuotaDetail(added)}`, 'success');
+      const next = await createAlipayOrder(selectedUsd);
+      setOrder(next);
+      setTab('recharges');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '兑换失败', 'error');
+      showToast(error instanceof Error ? error.message : '创建支付宝订单失败', 'error');
     } finally {
       setBusy(false);
     }
   }
 
-  function onCta() {
-    if (!selectedUsd) {
-      showToast('请先选择充值金额', 'error');
-      return;
+  async function onCompleteDemoPay() {
+    if (!order) return;
+    setBusy(true);
+    try {
+      await completeAlipayOrder(order);
+      setOrder({ ...order, status: 'credited' });
+      showToast(`充值成功，已增加 ${formatUsd(order.amountUsd)}`, 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '支付确认失败', 'error');
+    } finally {
+      setBusy(false);
     }
-    if (payment.id === 'redeem') {
-      setRedeemOpen(true);
-      return;
-    }
-    setContactOpen(true);
   }
 
   async function copyKey() {
@@ -145,40 +134,21 @@ export function AccountPage() {
     }
   }
 
-  async function copyEmail() {
-    try {
-      await navigator.clipboard.writeText(appConfig.support.email);
-      showToast('客服邮箱已复制', 'success');
-    } catch {
-      showToast('复制失败，请手动选择后复制', 'error');
-    }
-  }
-
   return (
     <div>
       <div className="mb-5 flex items-center justify-between gap-4">
         <h1 className="text-[22px] font-semibold tracking-tight text-ink">余额充值</h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-[13px] font-medium text-ink shadow-sm transition hover:bg-hover"
-            onClick={() => setRedeemOpen(true)}
-          >
-            <Ticket size={15} strokeWidth={1.8} />
-            使用充值码
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-muted shadow-sm transition hover:bg-hover hover:text-ink"
-            title="刷新"
-            onClick={() => void refreshAll()}
-          >
-            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-          </button>
-        </div>
+        <button
+          type="button"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-muted shadow-sm transition hover:bg-hover hover:text-ink"
+          title="刷新"
+          onClick={() => void refreshAll()}
+        >
+          <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+        </button>
       </div>
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
+      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)] lg:min-h-[420px]">
         <section className="rounded-2xl border border-line bg-card p-5 shadow-card">
           <h2 className="text-[13px] font-medium text-ink">充值金额</h2>
           <div className="mt-3 grid grid-cols-3 gap-2.5">
@@ -227,41 +197,21 @@ export function AccountPage() {
           ) : null}
 
           <h2 className="mt-6 text-[13px] font-medium text-ink">支付方式</h2>
-          <div className="mt-3 space-y-2.5">
-            {appConfig.paymentMethods.map((method) => {
-              const active = paymentId === method.id;
-              return (
-                <button
-                  key={method.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setPaymentId(method.id)}
-                  className={`flex h-[52px] w-full items-center gap-3 rounded-xl border px-3.5 text-left transition ${
-                    active
-                      ? 'border-accent bg-emerald-500/10 shadow-sm'
-                      : 'border-line bg-canvas hover:bg-hover'
-                  }`}
-                >
-                  <MethodIcon>
-                    {method.id === 'redeem' ? <Ticket size={15} /> : <Wallet size={15} />}
-                  </MethodIcon>
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{method.name}</span>
-                  {active ? (
-                    <CheckCircle2 size={18} className="shrink-0 text-accent" />
-                  ) : (
-                    <Circle size={18} className="shrink-0 text-faint" />
-                  )}
-                </button>
-              );
-            })}
+          <div className="mt-3">
+            <div className="flex h-[52px] w-full items-center gap-3 rounded-xl border border-[#1677FF] bg-[#1677FF]/10 px-3.5 shadow-sm">
+              <AlipayBadge />
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{payment.name}</span>
+              <CheckCircle2 size={18} className="shrink-0 text-[#1677FF]" />
+            </div>
           </div>
         </section>
 
         <BalanceWaveCard
           balanceLabel={user ? formatQuota(user.quota) : '--'}
           afterLabel={user ? formatUsd(afterUsd) : '--'}
-          ctaLabel={ctaLabel}
-          onCta={onCta}
+          ctaLabel={busy && !order ? '正在创建订单…' : ctaLabel}
+          onCta={() => void onCta()}
+          disabled={busy && !order}
         />
       </div>
 
@@ -302,9 +252,7 @@ export function AccountPage() {
                   <div className="text-[13px] text-muted">{formatShortDate(record.createdAt)}</div>
                   <div className="text-[13px] text-ink">{record.typeLabel}</div>
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-300">
-                      <Ticket size={13} />
-                    </span>
+                    <AlipayBadge size={22} />
                     <span className="truncate text-[13px] text-ink">{record.method}</span>
                   </div>
                   <div className="tabular text-right text-[13px] font-medium text-ink">
@@ -409,87 +357,81 @@ export function AccountPage() {
         ) : null}
       </section>
 
-      {redeemOpen ? (
+      {order ? (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6"
-          onClick={() => setRedeemOpen(false)}
-        >
-          <form
-            className="w-full max-w-[420px] rounded-2xl border border-line bg-card p-5 shadow-pop"
-            onClick={(event) => event.stopPropagation()}
-            onSubmit={(event) => void onRedeem(event)}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-semibold text-ink">使用充值码</h2>
-                <p className="mt-1 text-[13px] text-muted">输入兑换码后立即到账，余额会马上刷新。</p>
-              </div>
-              <button type="button" className="icon-btn" onClick={() => setRedeemOpen(false)} title="关闭">
-                <X size={16} />
-              </button>
-            </div>
-            <input
-              className="input mt-4 h-11 rounded-xl"
-              placeholder="输入兑换码"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              autoFocus
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="btn-secondary" onClick={() => setRedeemOpen(false)}>
-                取消
-              </button>
-              <button type="submit" className="btn-primary" disabled={busy}>
-                {busy ? '提交中…' : '立即充值'}
-              </button>
-            </div>
-          </form>
-        </div>
-      ) : null}
-
-      {contactOpen ? (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6"
-          onClick={() => setContactOpen(false)}
+          onClick={() => setOrder(null)}
         >
           <div
             className="w-full max-w-[420px] rounded-2xl border border-line bg-card p-5 shadow-pop"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[16px] font-semibold text-ink">联系晴幼获取兑换码</h2>
-                <p className="mt-1 text-[13px] leading-6 text-muted">{appConfig.support.rechargeGuide}</p>
+              <div className="flex items-center gap-3">
+                <AlipayBadge size={36} />
+                <div>
+                  <h2 className="text-[16px] font-semibold text-ink">支付宝充值</h2>
+                  <p className="mt-0.5 text-[13px] text-muted">
+                    {order.status === 'credited' ? '支付已完成，余额已更新。' : '请确认订单后完成支付。'}
+                  </p>
+                </div>
               </div>
-              <button type="button" className="icon-btn" onClick={() => setContactOpen(false)} title="关闭">
+              <button type="button" className="icon-btn" onClick={() => setOrder(null)} title="关闭">
                 <X size={16} />
               </button>
             </div>
-            <div className="mt-4 space-y-2 rounded-xl border border-line bg-sidebar px-4 py-3 text-[13px]">
-              <div className="flex items-center gap-2 text-ink">
-                <MessageCircle size={15} className="text-muted" />
-                微信：{appConfig.support.wechat}
+
+            <div className="mt-4 rounded-xl border border-line bg-sidebar px-4 py-3">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="text-muted">充值金额</span>
+                <span className="tabular text-[20px] font-semibold text-ink">{formatUsd(order.amountUsd)}</span>
               </div>
-              <div className="text-ink">邮箱：{appConfig.support.email}</div>
-              {selectedUsd ? (
-                <div className="tabular text-muted">拟充值金额：{formatUsd(selectedUsd)}</div>
-              ) : null}
+              <div className="mt-2 flex items-center justify-between text-[13px]">
+                <span className="text-muted">订单号</span>
+                <span className="font-mono text-[12px] text-ink">{order.orderId}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[13px]">
+                <span className="text-muted">支付方式</span>
+                <span className="text-ink">支付宝</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[13px]">
+                <span className="text-muted">状态</span>
+                <span className={order.status === 'credited' ? 'text-emerald-600 dark:text-emerald-300' : 'text-amber-600 dark:text-amber-300'}>
+                  {order.status === 'credited' ? '已到账' : '待支付'}
+                </span>
+              </div>
             </div>
+
+            {order.simulated ? (
+              <p className="mt-3 text-[12px] leading-5 text-muted">
+                {session?.mode === 'demo'
+                  ? '当前为演示预览，已创建模拟支付宝订单。支付网关接入后将跳转真实收银台。'
+                  : '支付网关尚未配置，已创建模拟支付宝订单。可在 appConfig.ts 中填写 alipay.gatewayUrl。'}
+              </p>
+            ) : (
+              <p className="mt-3 text-[12px] leading-5 text-muted">
+                订单已创建。完成支付宝付款后，点击刷新即可同步余额与充值记录。
+              </p>
+            )}
+
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="btn-secondary" onClick={() => void copyEmail()}>
-                <Copy size={14} />
-                复制邮箱
+              <button type="button" className="btn-secondary" onClick={() => setOrder(null)}>
+                关闭
               </button>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => {
-                  setContactOpen(false);
-                  setRedeemOpen(true);
-                }}
-              >
-                我已有兑换码
-              </button>
+              {order.payUrl && order.status !== 'credited' ? (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => void openExternal(order.payUrl as string)}
+                >
+                  打开支付宝收银台
+                </button>
+              ) : null}
+              {order.simulated && session?.mode === 'demo' && order.status !== 'credited' ? (
+                <button type="button" className="btn-primary" disabled={busy} onClick={() => void onCompleteDemoPay()}>
+                  {busy ? '确认中…' : '模拟支付完成'}
+                </button>
+              ) : null}
             </div>
           </div>
         </div>

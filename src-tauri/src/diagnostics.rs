@@ -211,7 +211,7 @@ fn check_quota(quota: Option<i64>) -> DiagnosticItem {
             title: "当前账号余额状态".into(),
             status: "red".into(),
             summary: "账号余额不足".into(),
-            detail: "请前往「账户与充值」使用兑换码充值，或联系晴幼获取兑换码。".into(),
+            detail: "请前往「账户与充值」选择金额，并使用支付宝完成充值。".into(),
             action_label: Some("前往账户与充值".into()),
             action_command: None,
             action_kind: Some("account".into()),

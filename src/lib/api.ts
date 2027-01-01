@@ -6,6 +6,7 @@ interface NewApiEnvelope<T> {
   success: boolean;
   message?: string;
   data?: T;
+  url?: string;
 }
 
 export class ApiError extends Error {
@@ -28,6 +29,19 @@ async function request<T>(
     session?: Pick<AuthSession, 'token' | 'userId'> | null;
   } = {},
 ): Promise<T> {
+  const envelope = await requestEnvelope<T>(serverUrl, path, options);
+  return envelope.data as T;
+}
+
+async function requestEnvelope<T>(
+  serverUrl: string,
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    session?: Pick<AuthSession, 'token' | 'userId'> | null;
+  } = {},
+): Promise<NewApiEnvelope<T>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -38,7 +52,7 @@ async function request<T>(
     headers['New-Api-User'] = String(options.session.userId);
   }
 
-  const url = joinUrl(serverUrl, path);
+  const url = path.startsWith('http://') || path.startsWith('https://') ? path : joinUrl(serverUrl, path);
   const method = options.method || 'GET';
   const body = options.body === undefined ? undefined : JSON.stringify(options.body);
 
@@ -77,7 +91,7 @@ async function request<T>(
   if (!parsed.success) {
     throw new ApiError(parsed.message || '请求未成功');
   }
-  return parsed.data as T;
+  return parsed;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -213,7 +227,7 @@ export async function fetchTopUps(session: AuthSession): Promise<RechargeRecord[
           id: Number(row.id) || index + 1,
           createdAt: Number(row.create_time) || Number(row.created_at) || Number(row.complete_time) || 0,
           typeLabel: '充值',
-          method: readString(row.payment_method, '兑换码') || '兑换码',
+          method: readString(row.payment_method, '支付宝') || '支付宝',
           amountUsd,
           status: statusRaw === 'pending' || statusRaw === '待支付' ? 'pending' : 'credited',
         };
@@ -234,20 +248,43 @@ export async function fetchTopUps(session: AuthSession): Promise<RechargeRecord[
       id: readNumber(row.id, index + 1),
       createdAt: readNumber(row.created_at),
       typeLabel: '充值',
-      method: '兑换码',
+      method: '支付宝',
       amountUsd: readNumber(row.quota) / appConfig.quotaPerUnit,
       status: 'credited' as const,
     };
   });
 }
 
-export async function topUp(session: AuthSession, key: string): Promise<number> {
-  const data = await request<number>(session.serverUrl, '/api/user/topup', {
+export function resolveAlipayGateway(session: AuthSession): string {
+  const configured = appConfig.alipay.gatewayUrl.trim();
+  if (!configured) return '';
+  if (configured.startsWith('http://') || configured.startsWith('https://')) {
+    return configured;
+  }
+  return joinUrl(session.serverUrl, configured.startsWith('/') ? configured : `/${configured}`);
+}
+
+export async function createAlipayPayment(
+  session: AuthSession,
+  amountUsd: number,
+): Promise<{ orderId: string; payUrl?: string }> {
+  const gateway = resolveAlipayGateway(session) || joinUrl(session.serverUrl, appConfig.alipay.createOrderPath);
+  const envelope = await requestEnvelope<Record<string, unknown>>(session.serverUrl, gateway, {
     method: 'POST',
-    body: { key },
     session,
+    body: {
+      amount: Math.round(amountUsd * appConfig.quotaPerUnit),
+      payment_method: appConfig.alipay.paymentMethod,
+    },
   });
-  return typeof data === 'number' ? data : 0;
+  const data = asRecord(envelope.data);
+  const orderId =
+    readString(data.out_trade_no) ||
+    readString(data.trade_no) ||
+    readString(data.order_id) ||
+    `ALI${Date.now()}`;
+  const payUrl = readString(envelope.url) || readString(data.url) || undefined;
+  return { orderId, payUrl };
 }
 
 function extractTokens(data: unknown): ApiTokenInfo[] {

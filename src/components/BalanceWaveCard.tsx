@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useTheme } from '../context/ThemeContext';
 
 export function BalanceWaveCard({
@@ -18,11 +17,11 @@ export function BalanceWaveCard({
   const dark = theme === 'dark';
 
   return (
-    <section className="relative min-h-[392px] overflow-hidden rounded-2xl border border-black/5 shadow-card dark:border-white/10">
+    <section className="relative min-h-[420px] overflow-hidden rounded-2xl border border-black/5 shadow-card dark:border-white/10">
       <svg
         className="absolute inset-0 h-full w-full"
         viewBox="0 0 320 420"
-        preserveAspectRatio="xMidYMid slice"
+        preserveAspectRatio="none"
         aria-hidden="true"
       >
         <defs>
@@ -72,7 +71,7 @@ export function BalanceWaveCard({
         <rect width="320" height="420" fill="url(#qb-wave-sheen)" />
       </svg>
 
-      <div className="relative flex h-full min-h-[392px] flex-col">
+      <div className="relative flex h-full min-h-[420px] flex-col">
         <div className="px-5 pt-5">
           <div className="text-[13px] font-medium text-white [text-shadow:0_1px_2px_rgba(15,23,32,0.28)]">
             当前余额
@@ -98,13 +97,5 @@ export function BalanceWaveCard({
         </div>
       </div>
     </section>
-  );
-}
-
-export function MethodIcon({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300">
-      {children}
-    </span>
   );
 }
