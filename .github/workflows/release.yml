@@ -53,6 +53,6 @@ jobs:
             QingBox 桌面端构建产物。
             - Windows x64：NSIS 安装包（.exe）
             - macOS Apple Silicon：磁盘镜像（.dmg）
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}
