@@ -179,7 +179,7 @@ export async function fetchTodayUsage(session: AuthSession): Promise<number> {
 }
 
 export async function fetchLogs(session: AuthSession): Promise<UsageLog[]> {
-  const data = await request<unknown>(session.serverUrl, '/api/log/self?p=1&page_size=30&type=2', {
+  const data = await request<unknown>(session.serverUrl, '/api/log/self?p=1&page_size=100&type=2', {
     session,
   });
   const record = asRecord(data);

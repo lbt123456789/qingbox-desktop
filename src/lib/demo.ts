@@ -57,6 +57,9 @@ export const demoRecharges: RechargeRecord[] = [
   },
 ];
 
+/** 演示预览近 7 天消耗，合计 $4.82，今日 $0.54 */
+export const demoDailyUsageUsd = [0.42, 0.68, 0.55, 0.91, 0.73, 0.99, 0.54];
+
 export const demoLogs: UsageLog[] = [
   {
     id: 1,
