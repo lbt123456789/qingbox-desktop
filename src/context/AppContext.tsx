@@ -1,0 +1,396 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { appConfig } from '../config/appConfig';
+import * as api from '../lib/api';
+import { demoApiKey, demoLogs, demoTools, demoUser } from '../lib/demo';
+import {
+  clearSession,
+  dismissAnnouncement,
+  isAnnouncementDismissed,
+  loadApiKey,
+  loadServerUrl,
+  loadSession,
+  saveApiKey,
+  saveServerUrl,
+  saveSession,
+} from '../lib/storage';
+import {
+  checkBackendNative,
+  detectToolsNative,
+  isTauriRuntime,
+} from '../lib/tauri';
+import type {
+  AuthSession,
+  PageId,
+  ToastState,
+  ToolDetection,
+  UsageLog,
+  UserProfile,
+} from '../types';
+
+interface AppContextValue {
+  ready: boolean;
+  tauriAvailable: boolean;
+  session: AuthSession | null;
+  user: UserProfile | null;
+  apiKey: string;
+  page: PageId;
+  tools: ToolDetection | null;
+  logs: UsageLog[];
+  todayUsage: number;
+  backendOnline: boolean;
+  announcementVisible: boolean;
+  toast: ToastState | null;
+  serverUrl: string;
+  setPage: (page: PageId) => void;
+  setServerUrl: (url: string) => void;
+  showToast: (message: string, tone?: ToastState['tone']) => void;
+  hideAnnouncement: () => void;
+  enterDemo: () => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
+  register: (payload: {
+    username: string;
+    password: string;
+    email?: string;
+    verificationCode?: string;
+  }) => Promise<void>;
+  sendCode: (email: string) => Promise<void>;
+  logout: () => void;
+  refreshAccount: () => Promise<void>;
+  refreshTools: () => Promise<void>;
+  refreshLogs: () => Promise<void>;
+  syncKey: () => Promise<string>;
+  redeem: (code: string) => Promise<number>;
+  markToolConfigured: (tool: 'codex' | 'dsh') => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [apiKey, setApiKey] = useState('');
+  const [page, setPage] = useState<PageId>('dashboard');
+  const [tools, setTools] = useState<ToolDetection | null>(null);
+  const [logs, setLogs] = useState<UsageLog[]>([]);
+  const [todayUsage, setTodayUsage] = useState(0);
+  const [backendOnline, setBackendOnline] = useState(false);
+  const [announcementVisible, setAnnouncementVisible] = useState(
+    appConfig.announcement.enabled && !isAnnouncementDismissed(),
+  );
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [serverUrl, setServerUrlState] = useState(loadServerUrl(appConfig.defaultServerUrl));
+  const tauriAvailable = isTauriRuntime();
+
+  const showToast = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
+    const id = Date.now();
+    setToast({ id, message, tone });
+    window.setTimeout(() => {
+      setToast((current) => (current?.id === id ? null : current));
+    }, 2800);
+  }, []);
+
+  const setServerUrl = useCallback((url: string) => {
+    const next = url.trim() || appConfig.defaultServerUrl;
+    setServerUrlState(next);
+    saveServerUrl(next);
+  }, []);
+
+  const refreshTools = useCallback(async () => {
+    if (session?.mode === 'demo' || !tauriAvailable) {
+      setTools((current) => current ?? demoTools);
+      return;
+    }
+    try {
+      setTools(await detectToolsNative());
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '工具检测失败', 'error');
+    }
+  }, [session?.mode, showToast, tauriAvailable]);
+
+  const refreshLogs = useCallback(async () => {
+    if (!session) return;
+    if (session.mode === 'demo') {
+      setLogs(demoLogs);
+      setTodayUsage(268000);
+      return;
+    }
+    try {
+      const [nextLogs, usage] = await Promise.all([
+        api.fetchLogs(session),
+        api.fetchTodayUsage(session).catch(() => 0),
+      ]);
+      setLogs(nextLogs);
+      setTodayUsage(usage);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '读取消费明细失败', 'error');
+    }
+  }, [session, showToast]);
+
+  const refreshAccount = useCallback(async () => {
+    if (!session) return;
+    if (session.mode === 'demo') {
+      setUser(demoUser);
+      setApiKey(demoApiKey);
+      setBackendOnline(false);
+      return;
+    }
+    try {
+      const profile = await api.fetchSelf(session);
+      setUser(profile);
+      setBackendOnline(true);
+    } catch (error) {
+      setBackendOnline(false);
+      showToast(error instanceof Error ? error.message : '同步账号信息失败', 'error');
+    }
+  }, [session, showToast]);
+
+  const persistSession = useCallback((next: AuthSession) => {
+    setSession(next);
+    saveSession(next);
+    saveServerUrl(next.serverUrl);
+    setServerUrlState(next.serverUrl);
+  }, []);
+
+  const enterDemo = useCallback(async () => {
+    const next: AuthSession = {
+      mode: 'demo',
+      serverUrl,
+      token: 'demo-token',
+      userId: demoUser.id,
+    };
+    persistSession(next);
+    setUser(demoUser);
+    setApiKey(demoApiKey);
+    saveApiKey(demoApiKey);
+    setTools(demoTools);
+    setLogs(demoLogs);
+    setTodayUsage(268000);
+    setBackendOnline(false);
+    setPage('dashboard');
+    showToast('已进入演示预览，可浏览全部模块', 'success');
+  }, [persistSession, serverUrl, showToast]);
+
+  const login = useCallback(
+    async (username: string, password: string) => {
+      const result = await api.login(serverUrl, username, password);
+      const next: AuthSession = {
+        mode: 'live',
+        serverUrl,
+        token: result.token,
+        userId: result.user.id,
+      };
+      persistSession(next);
+      setUser(result.user);
+      setBackendOnline(true);
+      setPage('dashboard');
+      showToast('登录成功', 'success');
+    },
+    [persistSession, serverUrl, showToast],
+  );
+
+  const register = useCallback(
+    async (payload: {
+      username: string;
+      password: string;
+      email?: string;
+      verificationCode?: string;
+    }) => {
+      await api.register(serverUrl, {
+        username: payload.username,
+        password: payload.password,
+        email: payload.email,
+        verification_code: payload.verificationCode,
+      });
+      showToast('注册成功，请使用新账号登录', 'success');
+    },
+    [serverUrl, showToast],
+  );
+
+  const sendCode = useCallback(
+    async (email: string) => {
+      await api.sendVerification(serverUrl, email);
+      showToast('验证码已发送，请查收邮箱', 'success');
+    },
+    [serverUrl, showToast],
+  );
+
+  const logout = useCallback(() => {
+    clearSession();
+    setSession(null);
+    setUser(null);
+    setApiKey('');
+    setTools(null);
+    setLogs([]);
+    setTodayUsage(0);
+    setPage('dashboard');
+  }, []);
+
+  const syncKey = useCallback(async () => {
+    if (!session) throw new Error('请先登录');
+    if (session.mode === 'demo') {
+      setApiKey(demoApiKey);
+      saveApiKey(demoApiKey);
+      return demoApiKey;
+    }
+    const token = await api.syncApiKey(session);
+    setApiKey(token.key);
+    saveApiKey(token.key);
+    return token.key;
+  }, [session]);
+
+  const redeem = useCallback(
+    async (code: string) => {
+      if (!session) throw new Error('请先登录');
+      if (session.mode === 'demo') {
+        setUser((current) =>
+          current ? { ...current, quota: current.quota + 5000000 } : current,
+        );
+        return 5000000;
+      }
+      const added = await api.topUp(session, code);
+      await refreshAccount();
+      return added;
+    },
+    [refreshAccount, session],
+  );
+
+  const markToolConfigured = useCallback((tool: 'codex' | 'dsh') => {
+    setTools((current) => {
+      if (!current) return current;
+      return tool === 'codex'
+        ? { ...current, codexConfigured: true }
+        : { ...current, dshConfigured: true };
+    });
+  }, []);
+
+  useEffect(() => {
+    const stored = loadSession<AuthSession>();
+    if (stored) {
+      setSession(stored);
+      setServerUrlState(stored.serverUrl || serverUrl);
+      setApiKey(loadApiKey());
+      if (stored.mode === 'demo') {
+        setUser(demoUser);
+        setTools(demoTools);
+        setLogs(demoLogs);
+        setTodayUsage(268000);
+      }
+    }
+    setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!session || session.mode === 'demo') return;
+    void refreshAccount();
+    void refreshLogs();
+    void refreshTools();
+  }, [session, refreshAccount, refreshLogs, refreshTools]);
+
+  useEffect(() => {
+    if (!session || session.mode === 'demo') {
+      if (session?.mode !== 'demo') {
+        void (async () => {
+          try {
+            if (tauriAvailable) {
+              const result = await checkBackendNative(serverUrl);
+              setBackendOnline(Boolean(result.ok));
+            } else {
+              setBackendOnline(false);
+            }
+          } catch {
+            setBackendOnline(false);
+          }
+        })();
+      }
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void refreshAccount();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [refreshAccount, serverUrl, session, tauriAvailable]);
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      ready,
+      tauriAvailable,
+      session,
+      user,
+      apiKey,
+      page,
+      tools,
+      logs,
+      todayUsage,
+      backendOnline,
+      announcementVisible,
+      toast,
+      serverUrl,
+      setPage,
+      setServerUrl,
+      showToast,
+      hideAnnouncement: () => {
+        dismissAnnouncement();
+        setAnnouncementVisible(false);
+      },
+      enterDemo,
+      login,
+      register,
+      sendCode,
+      logout,
+      refreshAccount,
+      refreshTools,
+      refreshLogs,
+      syncKey,
+      redeem,
+      markToolConfigured,
+    }),
+    [
+      announcementVisible,
+      apiKey,
+      backendOnline,
+      enterDemo,
+      login,
+      logout,
+      markToolConfigured,
+      page,
+      ready,
+      redeem,
+      refreshAccount,
+      refreshLogs,
+      refreshTools,
+      register,
+      sendCode,
+      serverUrl,
+      session,
+      setServerUrl,
+      showToast,
+      syncKey,
+      tauriAvailable,
+      toast,
+      todayUsage,
+      tools,
+      user,
+      logs,
+    ],
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useApp 必须在 AppProvider 内使用');
+  }
+  return ctx;
+}

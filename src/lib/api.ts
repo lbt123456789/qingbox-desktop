@@ -1,0 +1,276 @@
+import { httpRequestNative, isTauriRuntime } from './tauri';
+import type { ApiTokenInfo, AuthSession, UsageLog, UserProfile } from '../types';
+
+interface NewApiEnvelope<T> {
+  success: boolean;
+  message?: string;
+  data?: T;
+}
+
+export class ApiError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+function joinUrl(base: string, path: string): string {
+  return `${base.replace(/\/$/, '')}${path}`;
+}
+
+async function request<T>(
+  serverUrl: string,
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    session?: Pick<AuthSession, 'token' | 'userId'> | null;
+  } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (options.session?.token) {
+    headers.Authorization = `Bearer ${options.session.token}`;
+  }
+  if (options.session?.userId) {
+    headers['New-Api-User'] = String(options.session.userId);
+  }
+
+  const url = joinUrl(serverUrl, path);
+  const method = options.method || 'GET';
+  const body = options.body === undefined ? undefined : JSON.stringify(options.body);
+
+  let status = 0;
+  let raw = '';
+  try {
+    if (isTauriRuntime()) {
+      const response = await httpRequestNative({ method, url, headers, body });
+      status = response.status;
+      raw = response.body;
+    } else {
+      const response = await fetch(url, {
+        method,
+        headers,
+        body,
+        credentials: 'include',
+      });
+      status = response.status;
+      raw = await response.text();
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '网络请求失败';
+    throw new ApiError(`无法连接服务器：${message}`);
+  }
+
+  let parsed: NewApiEnvelope<T> | null = null;
+  try {
+    parsed = raw ? (JSON.parse(raw) as NewApiEnvelope<T>) : null;
+  } catch {
+    throw new ApiError(status >= 400 ? `服务器返回异常（${status}）` : '服务器返回了无法解析的内容');
+  }
+
+  if (!parsed) {
+    throw new ApiError('服务器没有返回内容');
+  }
+  if (!parsed.success) {
+    throw new ApiError(parsed.message || '请求未成功');
+  }
+  return parsed.data as T;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
+
+function readNumber(value: unknown, fallback = 0): number {
+  return typeof value === 'number' ? value : fallback;
+}
+
+function readString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+export function normalizeUser(raw: unknown): UserProfile {
+  const data = asRecord(raw);
+  return {
+    id: readNumber(data.id),
+    username: readString(data.username, '用户'),
+    displayName: readString(data.display_name) || undefined,
+    email: readString(data.email) || undefined,
+    quota: readNumber(data.quota),
+    usedQuota: readNumber(data.used_quota),
+  };
+}
+
+export async function login(
+  serverUrl: string,
+  username: string,
+  password: string,
+): Promise<{ token: string; user: UserProfile }> {
+  const data = await request<unknown>(serverUrl, '/api/user/login', {
+    method: 'POST',
+    body: { username, password },
+  });
+  const record = asRecord(data);
+  if (record.require_2fa) {
+    throw new ApiError('该账号已开启两步验证，请先在网页端完成验证后再使用桌面端。');
+  }
+  const userRaw = record.user ?? data;
+  const user = normalizeUser(userRaw);
+  let token = readString(record.token);
+  if (!token) {
+    try {
+      token = await request<string>(serverUrl, '/api/user/token', {
+        session: { token: '', userId: user.id },
+      });
+    } catch {
+      token = `session-${user.id}`;
+    }
+  }
+  return { token, user };
+}
+
+export async function register(
+  serverUrl: string,
+  payload: { username: string; password: string; email?: string; verification_code?: string },
+): Promise<void> {
+  await request(serverUrl, '/api/user/register', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function sendVerification(serverUrl: string, email: string): Promise<void> {
+  await request(serverUrl, `/api/verification?email=${encodeURIComponent(email)}`);
+}
+
+export async function fetchSelf(session: AuthSession): Promise<UserProfile> {
+  const data = await request<unknown>(session.serverUrl, '/api/user/self', { session });
+  return normalizeUser(data);
+}
+
+export async function fetchTodayUsage(session: AuthSession): Promise<number> {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const startTs = Math.floor(start.getTime() / 1000);
+  const endTs = Math.floor(Date.now() / 1000);
+  const data = await request<{ quota?: number }>(
+    session.serverUrl,
+    `/api/log/self/stat?type=2&start_timestamp=${startTs}&end_timestamp=${endTs}`,
+    { session },
+  );
+  return readNumber(data?.quota);
+}
+
+export async function fetchLogs(session: AuthSession): Promise<UsageLog[]> {
+  const data = await request<unknown>(session.serverUrl, '/api/log/self?p=1&page_size=30&type=2', {
+    session,
+  });
+  const record = asRecord(data);
+  const items = Array.isArray(record.items) ? record.items : Array.isArray(data) ? data : [];
+  return items.map((item, index) => {
+    const row = asRecord(item);
+    return {
+      id: readNumber(row.id, index + 1),
+      createdAt: readNumber(row.created_at),
+      modelName: readString(row.model_name, '未知模型'),
+      promptTokens: readNumber(row.prompt_tokens),
+      completionTokens: readNumber(row.completion_tokens),
+      quota: readNumber(row.quota),
+      type: readNumber(row.type, 2),
+      content: readString(row.content, '调用记录'),
+    };
+  });
+}
+
+export async function topUp(session: AuthSession, key: string): Promise<number> {
+  const data = await request<number>(session.serverUrl, '/api/user/topup', {
+    method: 'POST',
+    body: { key },
+    session,
+  });
+  return typeof data === 'number' ? data : 0;
+}
+
+function extractTokens(data: unknown): ApiTokenInfo[] {
+  const record = asRecord(data);
+  const items = Array.isArray(record.items) ? record.items : Array.isArray(data) ? data : [];
+  return items.map((item, index) => {
+    const row = asRecord(item);
+    return {
+      id: readNumber(row.id, index + 1),
+      name: readString(row.name, 'API Token'),
+      key: readString(row.key),
+      status: readNumber(row.status, 1),
+    };
+  });
+}
+
+function isUsableKey(key: string): boolean {
+  return Boolean(key) && !key.includes('*') && key.length >= 8;
+}
+
+export async function syncApiKey(session: AuthSession): Promise<ApiTokenInfo> {
+  const listed = extractTokens(
+    await request<unknown>(session.serverUrl, '/api/token/?p=1&size=20', { session }),
+  );
+  const active = listed.find((item) => item.status === 1) || listed[0];
+
+  if (active) {
+    if (isUsableKey(active.key)) {
+      return active;
+    }
+    try {
+      const detail = asRecord(
+        await request<unknown>(session.serverUrl, `/api/token/${active.id}`, { session }),
+      );
+      const key = readString(detail.key);
+      if (isUsableKey(key)) {
+        return { ...active, key };
+      }
+    } catch {
+      // continue to create a dedicated desktop token
+    }
+  }
+
+  await request(session.serverUrl, '/api/token/', {
+    method: 'POST',
+    session,
+    body: {
+      name: 'QingBox Desktop',
+      expired_time: -1,
+      remain_quota: 0,
+      unlimited_quota: true,
+      model_limits_enabled: false,
+    },
+  });
+
+  const refreshed = extractTokens(
+    await request<unknown>(session.serverUrl, '/api/token/?p=1&size=20', { session }),
+  );
+  const created = refreshed.find((item) => item.name === 'QingBox Desktop') || refreshed[0];
+  if (!created) {
+    throw new ApiError('已尝试创建令牌，但未能读取到可用 API Key');
+  }
+  if (isUsableKey(created.key)) {
+    return created;
+  }
+  const detail = asRecord(
+    await request<unknown>(session.serverUrl, `/api/token/${created.id}`, { session }),
+  );
+  const key = readString(detail.key);
+  if (!isUsableKey(key)) {
+    throw new ApiError('令牌已创建，但当前站点未返回完整 API Key，请在网页控制台复制后重试同步');
+  }
+  return { ...created, key };
+}
+
+export async function checkStatus(serverUrl: string): Promise<boolean> {
+  try {
+    await request(serverUrl, '/api/status');
+    return true;
+  } catch {
+    return false;
+  }
+}

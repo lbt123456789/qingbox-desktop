@@ -1,0 +1,83 @@
+import { invoke } from '@tauri-apps/api/core';
+import type {
+  ActionResult,
+  DiagnosticItem,
+  ToolDetection,
+  WriteResult,
+} from '../types';
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__);
+}
+
+export async function invokeCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  if (!isTauriRuntime()) {
+    throw new Error('当前为浏览器预览，系统操作仅在桌面端可用。');
+  }
+  return invoke<T>(command, args);
+}
+
+export async function detectToolsNative(): Promise<ToolDetection> {
+  return invokeCommand<ToolDetection>('detect_tools');
+}
+
+export async function writeCodexConfigNative(
+  endpoint: string,
+  apiKey: string,
+  model: string,
+): Promise<WriteResult> {
+  return invokeCommand<WriteResult>('write_codex_config', { endpoint, apiKey, model });
+}
+
+export async function writeDshConfigNative(
+  endpoint: string,
+  apiKey: string,
+  model: string,
+): Promise<WriteResult> {
+  return invokeCommand<WriteResult>('write_dsh_config', { endpoint, apiKey, model });
+}
+
+export async function launchToolNative(tool: string): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('launch_tool', { tool });
+}
+
+export async function restartToolNative(tool: string): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('restart_tool', { tool });
+}
+
+export async function installToolNative(tool: string): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('install_tool', { tool });
+}
+
+export async function startDshWebNative(): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('start_dsh_web');
+}
+
+export async function runDiagnosticsNative(
+  serverUrl: string,
+  quota: number | null,
+): Promise<DiagnosticItem[]> {
+  return invokeCommand<DiagnosticItem[]>('run_diagnostics', { serverUrl, quota });
+}
+
+export async function checkBackendNative(serverUrl: string): Promise<{ ok: boolean; status: number }> {
+  return invokeCommand('check_backend', { serverUrl });
+}
+
+export async function httpRequestNative(request: {
+  method: string;
+  url: string;
+  headers?: Record<string, string>;
+  body?: string;
+}): Promise<{ status: number; ok: boolean; body: string }> {
+  return invokeCommand('http_request', { request });
+}
+
+export async function openExternal(url: string): Promise<void> {
+  if (isTauriRuntime()) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
+    await openUrl(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}

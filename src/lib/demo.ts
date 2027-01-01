@@ -1,0 +1,109 @@
+import type { DiagnosticItem, ToolDetection, UsageLog, UserProfile } from '../types';
+
+export const demoUser: UserProfile = {
+  id: 1001,
+  username: 'qingbox_demo',
+  displayName: '晴幼体验账号',
+  email: 'demo@qydw.men',
+  quota: 64250000,
+  usedQuota: 8750000,
+};
+
+export const demoApiKey = 'sk-qingbox-demo-7f3a9c21e8b4';
+
+export const demoTools: ToolDetection = {
+  platform: 'browser-preview',
+  nodeInstalled: true,
+  nodeVersion: 'v22.14.0',
+  npmInstalled: true,
+  npmVersion: '10.9.2',
+  codexCliInstalled: true,
+  codexCliPath: '/usr/local/bin/codex',
+  codexCliVersion: 'codex 0.180.0',
+  codexDesktopInstalled: true,
+  codexDesktopPath: '/Applications/ChatGPT.app',
+  codexConfigured: true,
+  dshInstalled: true,
+  dshPath: '/usr/local/bin/dsh',
+  dshDesktopInstalled: false,
+  dshDesktopPath: null,
+  dshConfigured: false,
+};
+
+export const demoLogs: UsageLog[] = [
+  {
+    id: 1,
+    createdAt: Math.floor(Date.now() / 1000) - 3600,
+    modelName: 'gpt-4o',
+    promptTokens: 820,
+    completionTokens: 1460,
+    quota: 185000,
+    type: 2,
+    content: '调用成功',
+  },
+  {
+    id: 2,
+    createdAt: Math.floor(Date.now() / 1000) - 7200,
+    modelName: 'deepseek-chat',
+    promptTokens: 410,
+    completionTokens: 980,
+    quota: 62000,
+    type: 2,
+    content: '调用成功',
+  },
+  {
+    id: 3,
+    createdAt: Math.floor(Date.now() / 1000) - 10800,
+    modelName: 'gpt-4o-mini',
+    promptTokens: 260,
+    completionTokens: 540,
+    quota: 21000,
+    type: 2,
+    content: '调用成功',
+  },
+];
+
+export function demoDiagnostics(serverUrl: string): DiagnosticItem[] {
+  return [
+    {
+      id: 'network',
+      title: '本机网络连通性',
+      status: 'green',
+      summary: '网络连接正常',
+      detail: '演示预览中模拟本机网络检查结果。',
+    },
+    {
+      id: 'backend',
+      title: 'QingBox 后端服务连通性',
+      status: 'yellow',
+      summary: '演示预览未连接真实后端',
+      detail: `当前为演示数据。真实桌面端会检测 ${serverUrl.replace(/\/$/, '')}/api/status。`,
+      actionLabel: '复制服务地址',
+      actionCommand: `${serverUrl.replace(/\/$/, '')}/api/status`,
+      actionKind: 'copy',
+    },
+    {
+      id: 'node',
+      title: 'Node.js / npm 环境检测',
+      status: 'green',
+      summary: 'Node.js 与 npm 已就绪',
+      detail: '演示环境：Node.js v22.14.0，npm 10.9.2。',
+    },
+    {
+      id: 'tools',
+      title: 'Codex 与 DeepSeek Harness 安装及配置',
+      status: 'yellow',
+      summary: 'Codex 已接入，DeepSeek Harness 待写入配置',
+      detail: '演示数据用于展示工具中心状态，不会改写本机文件。',
+      actionLabel: '前往工具中心',
+      actionKind: 'tools',
+    },
+    {
+      id: 'quota',
+      title: '当前账号余额状态',
+      status: 'green',
+      summary: '账号余额充足',
+      detail: '演示账号余额可用于查看充值与消费明细页面。',
+    },
+  ];
+}

@@ -1,0 +1,28 @@
+mod commands;
+mod config_files;
+mod detect;
+mod diagnostics;
+mod http_client;
+mod launch;
+mod paths;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_platform,
+            commands::detect_tools,
+            commands::write_codex_config,
+            commands::write_dsh_config,
+            commands::launch_tool,
+            commands::restart_tool,
+            commands::install_tool,
+            commands::start_dsh_web,
+            commands::run_diagnostics,
+            commands::check_backend,
+            commands::http_request,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running QingBox");
+}
