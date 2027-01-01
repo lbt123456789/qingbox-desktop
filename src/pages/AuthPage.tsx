@@ -1,10 +1,13 @@
 import { FormEvent, useState } from 'react';
+import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { appConfig } from '../config/appConfig';
 import { Logo } from '../components/Logo';
 import { useApp } from '../context/AppContext';
+import { useTheme } from '../context/ThemeContext';
 
 export function AuthPage() {
   const { login, register, sendCode, enterDemo, serverUrl, setServerUrl, showToast } = useApp();
+  const { theme, toggleTheme } = useTheme();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -37,142 +40,115 @@ export function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <section className="relative hidden w-[42%] overflow-hidden bg-brand-700 px-12 py-12 text-white lg:flex lg:flex-col">
-        <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
-        <div className="absolute bottom-10 right-10 h-28 w-28 rounded-full bg-gold-400/20" />
-        <div className="flex items-center gap-3">
-          <Logo size={52} />
-          <div>
-            <div className="text-2xl font-semibold">{appConfig.appName}</div>
-            <div className="text-sm text-emerald-100">{appConfig.brandByline} · 商业轻装版</div>
-          </div>
-        </div>
-        <div className="mt-20 max-w-md">
-          <h1 className="text-4xl font-semibold leading-tight">官方工具安装与账号服务，一站完成。</h1>
-          <p className="mt-5 text-base leading-7 text-emerald-50">
-            登录 QingBox 账号后，即可安装 Codex 与 DeepSeek Harness，写入官方配置，并管理余额与使用明细。
-          </p>
-        </div>
-        <div className="mt-auto grid grid-cols-3 gap-3 text-sm text-emerald-50">
-          <div className="rounded-2xl bg-white/10 p-4">账号登录</div>
-          <div className="rounded-2xl bg-white/10 p-4">工具接入</div>
-          <div className="rounded-2xl bg-white/10 p-4">余额管理</div>
-        </div>
-      </section>
+    <div className="relative flex min-h-screen items-center justify-center bg-canvas px-6">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.08),transparent_52%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.10),transparent_50%)]" />
+      <button type="button" className="icon-btn absolute right-5 top-5" onClick={toggleTheme} title="切换外观">
+        {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+      </button>
 
-      <section className="flex flex-1 items-center justify-center px-6 py-10">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Logo size={44} />
-            <div>
-              <div className="text-xl font-semibold">{appConfig.appName}</div>
-              <div className="text-xs text-slate-400">{appConfig.brandByline}</div>
-            </div>
-          </div>
+      <div className="relative w-[380px] rounded-2xl border border-line bg-card p-7 shadow-pop">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <Logo size={56} />
+          <div className="mt-3 text-[18px] font-semibold tracking-tight text-ink">{appConfig.appName}</div>
+          <div className="mt-1 text-[12px] text-muted">官方工具安装与账号服务</div>
+        </div>
 
-          <div className="card p-7">
-            <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
-              <button
-                type="button"
-                className={`flex-1 rounded-lg py-2 text-sm font-medium ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-                onClick={() => setMode('login')}
-              >
-                登录
-              </button>
-              <button
-                type="button"
-                className={`flex-1 rounded-lg py-2 text-sm font-medium ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-                onClick={() => setMode('register')}
-              >
-                注册
-              </button>
-            </div>
+        <div className="mb-5 grid grid-cols-2 rounded-lg bg-sidebar p-1">
+          <button
+            type="button"
+            className={`h-8 rounded-md text-[13px] font-medium ${mode === 'login' ? 'bg-card text-ink shadow-card' : 'text-muted'}`}
+            onClick={() => setMode('login')}
+          >
+            登录
+          </button>
+          <button
+            type="button"
+            className={`h-8 rounded-md text-[13px] font-medium ${mode === 'register' ? 'bg-card text-ink shadow-card' : 'text-muted'}`}
+            onClick={() => setMode('register')}
+          >
+            注册
+          </button>
+        </div>
 
-            <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
-              <label className="block text-sm text-slate-600">
-                用户名
-                <input className="input mt-1.5" value={username} onChange={(e) => setUsername(e.target.value)} required />
+        <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
+          <label className="block text-[12px] text-muted">
+            用户名
+            <input className="input mt-1.5" value={username} onChange={(e) => setUsername(e.target.value)} required />
+          </label>
+          <label className="block text-[12px] text-muted">
+            密码
+            <input
+              className="input mt-1.5"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          {mode === 'register' ? (
+            <>
+              <label className="block text-[12px] text-muted">
+                邮箱（如站点开启验证则必填）
+                <input className="input mt-1.5" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
-              <label className="block text-sm text-slate-600">
-                密码
+              <div className="flex gap-2">
                 <input
-                  className="input mt-1.5"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
+                  className="input"
+                  placeholder="邮箱验证码"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
                 />
-              </label>
-              {mode === 'register' ? (
-                <>
-                  <label className="block text-sm text-slate-600">
-                    邮箱（如站点开启验证则必填）
-                    <input className="input mt-1.5" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      className="input"
-                      placeholder="邮箱验证码"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="btn-secondary shrink-0"
-                      onClick={() => {
-                        if (!email.trim()) {
-                          showToast('请先填写邮箱', 'error');
-                          return;
-                        }
-                        void sendCode(email.trim()).catch((error: unknown) => {
-                          showToast(error instanceof Error ? error.message : '发送失败', 'error');
-                        });
-                      }}
-                    >
-                      获取验证码
-                    </button>
-                  </div>
-                </>
-              ) : null}
-
-              <button type="submit" className="btn-primary w-full" disabled={busy}>
-                {busy ? '请稍候…' : mode === 'login' ? '登录 QingBox' : '创建账号'}
-              </button>
-            </form>
-
-            <button
-              type="button"
-              className="btn-ghost mt-3 w-full text-sm"
-              onClick={() => setServerOpen((open) => !open)}
-            >
-              服务器地址设置
-            </button>
-            {serverOpen ? (
-              <div className="mt-2 space-y-2 rounded-xl bg-slate-50 p-3">
-                <input className="input" value={draftUrl} onChange={(e) => setDraftUrl(e.target.value)} />
                 <button
                   type="button"
-                  className="btn-secondary w-full"
+                  className="btn-secondary shrink-0"
                   onClick={() => {
-                    setServerUrl(draftUrl);
-                    showToast('服务器地址已保存', 'success');
+                    if (!email.trim()) {
+                      showToast('请先填写邮箱', 'error');
+                      return;
+                    }
+                    void sendCode(email.trim()).catch((error: unknown) => {
+                      showToast(error instanceof Error ? error.message : '发送失败', 'error');
+                    });
                   }}
                 >
-                  保存地址
+                  获取验证码
                 </button>
               </div>
-            ) : null}
+            </>
+          ) : null}
 
-            <button type="button" className="btn-secondary mt-4 w-full" onClick={() => void enterDemo()}>
-              进入演示预览
+          <button type="submit" className="btn-primary mt-1 w-full" disabled={busy}>
+            {busy ? '请稍候…' : mode === 'login' ? '登录' : '创建账号'}
+            <ArrowRight size={15} />
+          </button>
+        </form>
+
+        {serverOpen ? (
+          <div className="mt-4 space-y-2 rounded-lg border border-line bg-sidebar p-3">
+            <input className="input" value={draftUrl} onChange={(e) => setDraftUrl(e.target.value)} />
+            <button
+              type="button"
+              className="btn-secondary w-full"
+              onClick={() => {
+                setServerUrl(draftUrl);
+                showToast('服务器地址已保存', 'success');
+              }}
+            >
+              保存地址
             </button>
-            <p className="mt-3 text-center text-xs leading-5 text-slate-400">
-              演示预览可在后端离线时浏览全部模块。真实登录将连接 {serverUrl}
-            </p>
           </div>
+        ) : null}
+
+        <div className="mt-5 flex items-center justify-center gap-4 text-[12px]">
+          <button type="button" className="text-muted hover:text-ink" onClick={() => setServerOpen((open) => !open)}>
+            服务器设置
+          </button>
+          <span className="text-line">·</span>
+          <button type="button" className="text-muted hover:text-ink" onClick={() => void enterDemo()}>
+            演示预览
+          </button>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

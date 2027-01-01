@@ -1,17 +1,16 @@
+import { CheckCircle2, CircleAlert, Info } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function Toast() {
   const { toast } = useApp();
   if (!toast) return null;
-  const tone =
-    toast.tone === 'success'
-      ? 'border-brand-200 bg-brand-50 text-brand-800'
-      : toast.tone === 'error'
-        ? 'border-rose-200 bg-rose-50 text-rose-700'
-        : 'border-slate-200 bg-white text-slate-700';
+  const Icon = toast.tone === 'success' ? CheckCircle2 : toast.tone === 'error' ? CircleAlert : Info;
   return (
-    <div className="pointer-events-none fixed bottom-6 right-6 z-50">
-      <div className={`rounded-xl border px-4 py-3 text-sm shadow-card ${tone}`}>{toast.message}</div>
+    <div className="pointer-events-none fixed bottom-5 right-5 z-50">
+      <div className="flex items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-[13px] text-ink shadow-pop">
+        <Icon size={15} className={toast.tone === 'error' ? 'text-rose-500' : 'text-accent'} />
+        {toast.message}
+      </div>
     </div>
   );
 }

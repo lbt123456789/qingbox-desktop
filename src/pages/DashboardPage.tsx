@@ -1,116 +1,176 @@
+import type { ReactNode } from 'react';
+import { ArrowRight, Plus, X } from 'lucide-react';
+import { appConfig } from '../config/appConfig';
+import { PageHeader } from '../components/PageHeader';
+import { StatusBadge } from '../components/StatusBadge';
+import { CodexBadge, DshBadge } from '../components/ToolIcons';
 import { useApp } from '../context/AppContext';
 import { formatQuota, formatQuotaDetail } from '../lib/format';
-import { StatusBadge } from '../components/StatusBadge';
+import { openExternal } from '../lib/tauri';
 
 export function DashboardPage() {
-  const { user, todayUsage, tools, backendOnline, session, setPage } = useApp();
+  const {
+    user,
+    todayUsage,
+    tools,
+    session,
+    setPage,
+    announcementVisible,
+    hideAnnouncement,
+  } = useApp();
   const connectedCount = [tools?.codexConfigured, tools?.dshConfigured].filter(Boolean).length;
   const loggedIn = Boolean(session);
   const toolsReady = Boolean(tools?.codexConfigured || tools?.dshConfigured);
+  const steps = [
+    { title: '登录 QingBox 账号', done: loggedIn },
+    { title: '安装并接入工具', done: toolsReady },
+    { title: '发出第一条 AI 指令', done: false },
+  ];
+  const doneCount = steps.filter((step) => step.done).length;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">工作台</h1>
-        <p className="mt-1 text-sm text-slate-500">查看账号状态，并快速打开已接入的官方工具。</p>
-      </div>
+    <div>
+      <PageHeader
+        title="工作台"
+        subtitle="查看账号状态，并快速打开已接入的官方工具。"
+        action={
+          <button type="button" className="btn-primary" onClick={() => setPage('account')}>
+            <Plus size={15} />
+            充值
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-4 gap-4">
-        <SummaryCard title="当前余额" value={user ? formatQuota(user.quota) : '--'} hint={user ? formatQuotaDetail(user.quota) : ''} />
-        <SummaryCard title="今日消耗" value={formatQuota(todayUsage)} hint={formatQuotaDetail(todayUsage)} />
-        <SummaryCard title="已接入工具数" value={`${connectedCount} / 2`} hint="Codex 与 DeepSeek Harness" />
-        <SummaryCard
-          title="服务连接状态"
-          value={backendOnline ? '已连接' : session?.mode === 'demo' ? '演示模式' : '未连接'}
-          hint={backendOnline ? '可同步账号与明细' : '可先使用演示预览'}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <LaunchCard
-          title="Codex"
-          desc="官方 CLI 与桌面版，适合写作、整理与日常助手任务。"
-          installed={Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled)}
-          configured={Boolean(tools?.codexConfigured)}
-          onOpen={() => setPage('tools')}
-        />
-        <LaunchCard
-          title="DeepSeek Harness"
-          desc="官方桌面版或 Web 界面，适合对话、资料整理与本地任务。"
-          installed={Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled)}
-          configured={Boolean(tools?.dshConfigured)}
-          onOpen={() => setPage('tools')}
-        />
-      </div>
-
-      <div className="card">
-        <h2 className="text-base font-semibold text-slate-900">新手三步上手</h2>
-        <div className="mt-4 grid grid-cols-3 gap-4">
-          <Step index="1" title="登录 QingBox 账号" done={loggedIn} />
-          <Step index="2" title="安装并接入工具" done={toolsReady} />
-          <Step index="3" title="发出第一条 AI 指令" done={false} />
+      {announcementVisible ? (
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-line bg-sidebar px-4 py-3">
+          <div className="min-w-0 flex-1 text-[13px] leading-6 text-muted">
+            {appConfig.announcement.text}{' '}
+            <button
+              type="button"
+              className="text-ink underline-offset-2 hover:underline"
+              onClick={() => void openExternal(appConfig.announcement.linkUrl)}
+            >
+              {appConfig.announcement.linkLabel}
+            </button>
+          </div>
+          <button type="button" className="icon-btn h-7 w-7" onClick={hideAnnouncement} title="关闭">
+            <X size={14} />
+          </button>
         </div>
-      </div>
+      ) : null}
+
+      <section className="card mb-5 px-5 py-4">
+        <div className="grid grid-cols-4 gap-6">
+          <Metric label="当前余额" value={user ? formatQuota(user.quota) : '--'} hint={user ? formatQuotaDetail(user.quota) : ''} large />
+          <Metric label="今日消耗" value={formatQuota(todayUsage)} hint={formatQuotaDetail(todayUsage)} />
+          <Metric label="已接入工具" value={`${connectedCount} / 2`} hint="Codex · DeepSeek Harness" />
+          <Metric
+            label="服务状态"
+            value={session?.mode === 'demo' ? '演示' : '在线'}
+            hint={session?.mode === 'demo' ? '当前为演示数据' : '可同步账号与明细'}
+          />
+        </div>
+      </section>
+
+      <section className="card mb-5 divide-y divide-line">
+        <LaunchRow
+          icon={<CodexBadge size={36} />}
+          title="Codex"
+          desc="官方 CLI 与桌面版"
+          configured={Boolean(tools?.codexConfigured)}
+          installed={Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled)}
+          onOpen={() => setPage('tools')}
+        />
+        <LaunchRow
+          icon={<DshBadge size={36} />}
+          title="DeepSeek Harness"
+          desc="官方桌面版或 Web 界面"
+          configured={Boolean(tools?.dshConfigured)}
+          installed={Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled)}
+          onOpen={() => setPage('tools')}
+        />
+      </section>
+
+      <section className="card px-5 py-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[13px] font-medium text-ink">新手三步上手</h2>
+          <span className="tabular text-[12px] text-muted">{doneCount} / 3</span>
+        </div>
+        <div className="mb-4 h-1 overflow-hidden rounded-full bg-pill">
+          <div className="h-full rounded-full bg-accent" style={{ width: `${(doneCount / 3) * 100}%` }} />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {steps.map((step, index) => (
+            <div key={step.title} className="flex items-center gap-2.5">
+              <span
+                className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-medium ${
+                  step.done ? 'bg-accent text-white' : 'bg-pill text-muted'
+                }`}
+              >
+                {index + 1}
+              </span>
+              <div>
+                <div className="text-[13px] text-ink">{step.title}</div>
+                <div className="text-[11px] text-faint">{step.done ? '已完成' : '待完成'}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
 
-function SummaryCard({ title, value, hint }: { title: string; value: string; hint: string }) {
+function Metric({
+  label,
+  value,
+  hint,
+  large,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  large?: boolean;
+}) {
   return (
-    <div className="card">
-      <div className="text-sm text-slate-500">{title}</div>
-      <div className="mt-3 text-2xl font-semibold text-slate-900">{value}</div>
-      <div className="mt-2 text-xs text-slate-400">{hint}</div>
+    <div>
+      <div className="text-[12px] text-muted">{label}</div>
+      <div className={`tabular mt-1 font-semibold tracking-tight text-ink ${large ? 'text-[28px]' : 'text-[22px]'}`}>{value}</div>
+      <div className="mt-1 text-[11px] text-faint">{hint}</div>
     </div>
   );
 }
 
-function LaunchCard({
+function LaunchRow({
+  icon,
   title,
   desc,
-  installed,
   configured,
+  installed,
   onOpen,
 }: {
+  icon: ReactNode;
   title: string;
   desc: string;
-  installed: boolean;
   configured: boolean;
+  installed: boolean;
   onOpen: () => void;
 }) {
   return (
-    <div className="card flex flex-col">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500">{desc}</p>
-        </div>
-        <StatusBadge
-          status={configured ? 'green' : installed ? 'yellow' : 'slate'}
-          label={configured ? '已接入' : installed ? '已安装' : '未安装'}
-        />
+    <div className="flex items-center gap-3 px-4 py-3.5">
+      {icon}
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-medium text-ink">{title}</div>
+        <div className="text-[12px] text-muted">{desc}</div>
       </div>
-      <div className="mt-5">
-        <button type="button" className="btn-primary" onClick={onOpen}>
-          {configured ? '打开 / 管理' : '前往设置'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Step({ index, title, done }: { index: string; title: string; done: boolean }) {
-  return (
-    <div className="rounded-2xl bg-slate-50 p-4">
-      <div className="flex items-center gap-3">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${done ? 'bg-brand-600 text-white' : 'bg-white text-slate-500'}`}>
-          {index}
-        </span>
-        <div>
-          <div className="text-sm font-medium text-slate-800">{title}</div>
-          <div className="text-xs text-slate-400">{done ? '已完成' : '待完成'}</div>
-        </div>
-      </div>
+      <StatusBadge
+        status={configured ? 'green' : installed ? 'yellow' : 'slate'}
+        label={configured ? '已接入' : installed ? '已安装' : '未安装'}
+      />
+      <button type="button" className="btn-secondary" onClick={onOpen}>
+        {configured ? '打开' : '设置'}
+        <ArrowRight size={14} />
+      </button>
     </div>
   );
 }

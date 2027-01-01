@@ -1,5 +1,15 @@
-import { useState } from 'react';
-import { StatusBadge } from '../components/StatusBadge';
+import { useMemo, useState } from 'react';
+import {
+  Copy,
+  Globe,
+  HardDrive,
+  Server,
+  ShieldAlert,
+  Wallet,
+  Wrench,
+} from 'lucide-react';
+import { PageHeader } from '../components/PageHeader';
+import { StatusDot } from '../components/StatusDot';
 import { useApp } from '../context/AppContext';
 import { demoDiagnostics } from '../lib/demo';
 import { isTauriRuntime, runDiagnosticsNative } from '../lib/tauri';
@@ -8,15 +18,15 @@ import type { DiagnosticItem } from '../types';
 const HELP_CARDS = [
   {
     title: 'Windows 提示已保护你的电脑',
-    body: '如果安装官方工具时出现 SmartScreen 提示，请点击「更多信息」，再选择「仍要运行」。请确认安装包来自官方下载页。',
+    body: '出现 SmartScreen 时，点击「更多信息」，再选择「仍要运行」。请确认安装包来自官方下载页。',
   },
   {
     title: '修改配置后没有生效',
-    body: '写入配置后，请回到工具中心点击「一键重启软件」。多数桌面工具需要重新打开后才会读取新配置。',
+    body: '写入配置后，回到工具中心点击「重启」。多数桌面工具需要重新打开后才会读取新配置。',
   },
   {
     title: '提示余额不足',
-    body: '请前往「账户与充值」输入兑换码。如需获取兑换码，可通过页面中的客服邮箱联系晴幼。',
+    body: '请前往「账户与充值」输入兑换码。如需获取兑换码，可通过客服邮箱联系晴幼。',
   },
 ];
 
@@ -29,10 +39,34 @@ const PROMPTS = [
   { title: '润色客服回复', text: '请把下面这段客服回复润色得更礼貌清楚：您好，您的问题我们已收到，稍后回复。' },
 ];
 
+const PENDING: DiagnosticItem[] = [
+  { id: 'network', title: '本机网络连通性', status: 'yellow', summary: '待检查', detail: '' },
+  { id: 'backend', title: 'QingBox 后端服务连通性', status: 'yellow', summary: '待检查', detail: '' },
+  { id: 'node', title: 'Node.js / npm 环境检测', status: 'yellow', summary: '待检查', detail: '' },
+  { id: 'tools', title: 'Codex 与 DeepSeek Harness', status: 'yellow', summary: '待检查', detail: '' },
+  { id: 'quota', title: '当前账号余额状态', status: 'yellow', summary: '待检查', detail: '' },
+];
+
+const ICONS = {
+  network: Globe,
+  backend: Server,
+  node: HardDrive,
+  tools: Wrench,
+  quota: Wallet,
+} as const;
+
 export function DiagnosticsPage() {
   const { serverUrl, user, session, setPage, showToast } = useApp();
   const [items, setItems] = useState<DiagnosticItem[]>([]);
   const [running, setRunning] = useState(false);
+  const rows = items.length > 0 ? items : PENDING;
+  const checked = items.length > 0;
+
+  const summary = useMemo(() => {
+    if (!checked) return '尚未开始体检';
+    const issues = items.filter((item) => item.status !== 'green').length;
+    return issues === 0 ? '全部项目正常' : `${issues} 项需要关注`;
+  }, [checked, items]);
 
   async function runCheck() {
     setRunning(true);
@@ -55,87 +89,77 @@ export function DiagnosticsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">诊断与帮助</h1>
-        <p className="mt-1 text-sm text-slate-500">一键检查本机环境，并查看常见问题与新手指令模板。</p>
-      </div>
-
-      <div className="card">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold">一键环境体检</h2>
-            <p className="mt-1 text-sm text-slate-500">检查网络、后端服务、Node.js、官方工具和账号余额。</p>
-          </div>
+    <div>
+      <PageHeader
+        title="诊断与帮助"
+        subtitle="一键检查本机环境，并查看常见问题与新手指令模板。"
+        action={
           <button type="button" className="btn-primary" onClick={() => void runCheck()} disabled={running}>
             {running ? '检查中…' : '开始体检'}
           </button>
+        }
+      />
+
+      <section className="card mb-5 overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h2 className="text-[13px] font-medium text-ink">环境体检</h2>
+          <span className="text-[12px] text-muted">{summary}</span>
         </div>
-        <div className="mt-5 space-y-3">
-          {items.length === 0 ? (
-            <div className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
-              点击「开始体检」后，将显示每一项的结果与处理建议。
-            </div>
-          ) : (
-            items.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-slate-100 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="font-medium text-slate-800">{item.title}</div>
-                    <div className="mt-1 text-sm text-slate-600">{item.summary}</div>
-                    <div className="mt-1 text-xs leading-5 text-slate-400">{item.detail}</div>
-                  </div>
-                  <StatusBadge
-                    status={item.status}
-                    label={item.status === 'green' ? '正常' : item.status === 'yellow' ? '需关注' : '需处理'}
-                  />
+        <div className="divide-y divide-line border-t border-line">
+          {rows.map((item) => {
+            const Icon = ICONS[item.id as keyof typeof ICONS] || ShieldAlert;
+            const tone = !checked ? 'muted' : item.status === 'green' ? 'ok' : item.status === 'yellow' ? 'warn' : 'bad';
+            const label = !checked ? '待检查' : item.status === 'green' ? '正常' : item.status === 'yellow' ? '需关注' : '需处理';
+            return (
+              <div key={item.id} className="flex items-center gap-3 px-4 py-3">
+                <Icon size={16} className="shrink-0 text-muted" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] text-ink">{item.title}</div>
+                  <div className="truncate text-[12px] text-muted">{checked ? item.summary : '点击开始体检后显示结果'}</div>
                 </div>
-                {item.actionLabel ? (
+                <StatusDot tone={tone} label={label} />
+                {checked && item.actionLabel ? (
                   <button
                     type="button"
-                    className="btn-secondary mt-3"
+                    className="btn-secondary h-8"
                     onClick={() => {
                       if (item.actionKind === 'tools') setPage('tools');
                       else if (item.actionKind === 'account') setPage('account');
                       else if (item.actionCommand) void copyText(item.actionCommand);
                     }}
                   >
+                    {item.actionKind === 'copy' ? <Copy size={13} /> : null}
                     {item.actionLabel}
                   </button>
                 ) : null}
               </div>
-            ))
-          )}
+            );
+          })}
         </div>
+      </section>
+
+      <div className="mb-5 grid grid-cols-3 gap-3">
+        {HELP_CARDS.map((card) => (
+          <div key={card.title} className="rounded-xl border border-line bg-sidebar px-4 py-3">
+            <h3 className="text-[13px] font-medium text-ink">{card.title}</h3>
+            <p className="mt-1.5 text-[12px] leading-5 text-muted">{card.body}</p>
+          </div>
+        ))}
       </div>
 
-      <div>
-        <h2 className="mb-3 text-base font-semibold">常见报错自救</h2>
-        <div className="grid grid-cols-3 gap-4">
-          {HELP_CARDS.map((card) => (
-            <div key={card.title} className="card">
-              <h3 className="font-medium text-slate-800">{card.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">{card.body}</p>
+      <h2 className="mb-3 text-[13px] font-medium text-ink">新手第一句指令模板</h2>
+      <div className="grid grid-cols-2 gap-3">
+        {PROMPTS.map((prompt) => (
+          <div key={prompt.title} className="card flex items-start gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[13px] font-medium text-ink">{prompt.title}</h3>
+              <p className="mt-1 text-[12px] leading-5 text-muted">{prompt.text}</p>
             </div>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="mb-3 text-base font-semibold">新手第一句指令模板</h2>
-        <div className="grid grid-cols-2 gap-4">
-          {PROMPTS.map((prompt) => (
-            <div key={prompt.title} className="card">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="font-medium text-slate-800">{prompt.title}</h3>
-                <button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={() => void copyText(prompt.text)}>
-                  复制
-                </button>
-              </div>
-              <p className="mt-2 text-sm leading-6 text-slate-500">{prompt.text}</p>
-            </div>
-          ))}
-        </div>
+            <button type="button" className="icon-btn" onClick={() => void copyText(prompt.text)} title="复制">
+              <Copy size={15} />
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );

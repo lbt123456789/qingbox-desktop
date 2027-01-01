@@ -5,14 +5,16 @@ export function StatusBadge({
   status: 'green' | 'yellow' | 'red' | 'slate';
   label: string;
 }) {
-  const styles = {
-    green: 'bg-brand-50 text-brand-700 ring-brand-100',
-    yellow: 'bg-amber-50 text-amber-700 ring-amber-100',
-    red: 'bg-rose-50 text-rose-700 ring-rose-100',
-    slate: 'bg-slate-100 text-slate-600 ring-slate-200',
+  const dot = {
+    green: 'bg-accent-bright',
+    yellow: 'bg-amber-400',
+    red: 'bg-rose-500',
+    slate: 'bg-faint',
   }[status];
+
   return (
-    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${styles}`}>
+    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted">
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       {label}
     </span>
   );

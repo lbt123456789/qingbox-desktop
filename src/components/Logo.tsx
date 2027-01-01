@@ -1,11 +1,11 @@
-export function Logo({ size = 40 }: { size?: number }) {
+export function Logo({ size = 28 }: { size?: number }) {
   return (
     <img
-      src="/qingbox-logo.png"
+      src="/qingbox-mark.png"
       alt="QingBox"
       width={size}
       height={size}
-      className="rounded-xl bg-white object-contain"
+      className="rounded-md object-contain"
     />
   );
 }
