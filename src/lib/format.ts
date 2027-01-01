@@ -5,6 +5,23 @@ export function formatQuota(quota: number): string {
   return `$${amount.toFixed(2)}`;
 }
 
+export function formatUsd(amount: number, digits = 2): string {
+  return `$${amount.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`;
+}
+
+export function quotaFromUsd(amount: number): number {
+  return Math.round(amount * appConfig.quotaPerUnit);
+}
+
+export function formatShortDate(unixSeconds: number): string {
+  if (!unixSeconds) return '--';
+  const date = new Date(unixSeconds * 1000);
+  return `${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
 export function formatQuotaDetail(quota: number): string {
   return `${quota.toLocaleString('zh-CN')} 额度`;
 }

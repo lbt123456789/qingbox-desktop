@@ -25,6 +25,15 @@ export interface ApiTokenInfo {
   status: number;
 }
 
+export interface RechargeRecord {
+  id: number;
+  createdAt: number;
+  typeLabel: string;
+  method: string;
+  amountUsd: number;
+  status: 'credited' | 'pending';
+}
+
 export interface UsageLog {
   id: number;
   createdAt: number;

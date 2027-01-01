@@ -1,5 +1,6 @@
 import { httpRequestNative, isTauriRuntime } from './tauri';
-import type { ApiTokenInfo, AuthSession, UsageLog, UserProfile } from '../types';
+import type { ApiTokenInfo, AuthSession, RechargeRecord, UsageLog, UserProfile } from '../types';
+import { appConfig } from '../config/appConfig';
 
 interface NewApiEnvelope<T> {
   success: boolean;
@@ -180,6 +181,62 @@ export async function fetchLogs(session: AuthSession): Promise<UsageLog[]> {
       quota: readNumber(row.quota),
       type: readNumber(row.type, 2),
       content: readString(row.content, '调用记录'),
+    };
+  });
+}
+
+export async function fetchTopUps(session: AuthSession): Promise<RechargeRecord[]> {
+  try {
+    const data = await request<unknown>(session.serverUrl, '/api/user/topup/self?p=1&page_size=20', {
+      session,
+    });
+    const record = asRecord(data);
+    const items = Array.isArray(record.items) ? record.items : Array.isArray(data) ? data : [];
+    if (items.length > 0) {
+      return items.map((item, index) => {
+        const row = asRecord(item);
+        const money = Number(row.money);
+        const amount = Number(row.amount);
+        const quota = Number(row.quota);
+        let amountUsd = 0;
+        if (Number.isFinite(money) && money > 0 && money < 100000) {
+          amountUsd = money;
+        } else if (Number.isFinite(amount) && amount > 0 && amount < 100000) {
+          amountUsd = amount;
+        } else if (Number.isFinite(quota) && quota > 0) {
+          amountUsd = quota / appConfig.quotaPerUnit;
+        } else if (Number.isFinite(amount) && amount > 0) {
+          amountUsd = amount / appConfig.quotaPerUnit;
+        }
+        const statusRaw = readString(row.status) || String(row.status ?? '');
+        return {
+          id: Number(row.id) || index + 1,
+          createdAt: Number(row.create_time) || Number(row.created_at) || Number(row.complete_time) || 0,
+          typeLabel: '充值',
+          method: readString(row.payment_method, '兑换码') || '兑换码',
+          amountUsd,
+          status: statusRaw === 'pending' || statusRaw === '待支付' ? 'pending' : 'credited',
+        };
+      });
+    }
+  } catch {
+    // fall through to recharge logs
+  }
+
+  const logs = await request<unknown>(session.serverUrl, '/api/log/self?p=1&page_size=20&type=1', {
+    session,
+  });
+  const record = asRecord(logs);
+  const items = Array.isArray(record.items) ? record.items : Array.isArray(logs) ? logs : [];
+  return items.map((item, index) => {
+    const row = asRecord(item);
+    return {
+      id: readNumber(row.id, index + 1),
+      createdAt: readNumber(row.created_at),
+      typeLabel: '充值',
+      method: '兑换码',
+      amountUsd: readNumber(row.quota) / appConfig.quotaPerUnit,
+      status: 'credited' as const,
     };
   });
 }

@@ -9,7 +9,7 @@ QingBox 是晴幼推出的商业桌面客户端，用于官方工具安装、接
 - 登录 / 注册，连接 New API 兼容后端
 - 工作台：余额、今日消耗、工具状态与新手三步
 - 工具中心：Codex（CLI + 桌面版）、DeepSeek Harness、Claude Code 预告
-- 账户与充值：余额、API Key、兑换码、消费明细、套餐参考
+- 账户与充值：余额充值、兑换码、充值记录、消费明细与 API Key
 - 诊断与帮助：环境体检、常见问题、新手指令模板
 - 浏览器预览：执行 `npm run dev` 后可进入「演示预览」，无需本机后端
 
@@ -22,7 +22,7 @@ QingBox 是晴幼推出的商业桌面客户端，用于官方工具安装、接
 - `defaultServerUrl`：默认 `http://localhost:3000`，对应本机 New API `qingbox-api`。上线后可改为 `https://api.qydw.men`
 - `announcement`：顶部公告文案与链接
 - `support`：客服微信 / 邮箱与充值说明
-- `plans`：套餐参考卡片（仅供展示，可按实际方案修改）
+- `rechargeAmounts` / `paymentMethods`：充值金额与支付方式
 - `tools`：Codex 与 DeepSeek Harness 的官方下载地址和安装命令
 
 修改后重新启动客户端即可生效。

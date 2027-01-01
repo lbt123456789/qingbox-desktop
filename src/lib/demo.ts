@@ -1,4 +1,4 @@
-import type { DiagnosticItem, ToolDetection, UsageLog, UserProfile } from '../types';
+import type { DiagnosticItem, RechargeRecord, ToolDetection, UsageLog, UserProfile } from '../types';
 
 export const demoUser: UserProfile = {
   id: 1001,
@@ -29,6 +29,33 @@ export const demoTools: ToolDetection = {
   dshDesktopPath: null,
   dshConfigured: false,
 };
+
+export const demoRecharges: RechargeRecord[] = [
+  {
+    id: 1,
+    createdAt: Math.floor(Date.now() / 1000) - 3600,
+    typeLabel: '充值',
+    method: '兑换码',
+    amountUsd: 50,
+    status: 'credited',
+  },
+  {
+    id: 2,
+    createdAt: Math.floor(Date.now() / 1000) - 86400,
+    typeLabel: '充值',
+    method: '兑换码',
+    amountUsd: 20,
+    status: 'credited',
+  },
+  {
+    id: 3,
+    createdAt: Math.floor(Date.now() / 1000) - 172800,
+    typeLabel: '充值',
+    method: '兑换码',
+    amountUsd: 10,
+    status: 'pending',
+  },
+];
 
 export const demoLogs: UsageLog[] = [
   {

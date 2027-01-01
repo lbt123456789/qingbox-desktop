@@ -28,31 +28,20 @@ export const appConfig = {
       '如需兑换码，请通过微信或邮件联系晴幼。获取后在本页输入兑换码即可完成充值，余额会立即刷新。',
   },
 
-  /** 套餐参考卡片，仅供展示，可按实际售卖方案修改 */
-  plans: [
+  /** 充值金额选项，单位为美元，可按实际售卖方案修改 */
+  rechargeAmounts: [10, 20, 50, 100, 220, 500, 1000],
+
+  /** 支付方式，可按实际收款方式修改 */
+  paymentMethods: [
     {
-      id: 'starter',
-      name: '入门参考',
-      price: '¥29',
-      quotaLabel: '适合首次体验',
-      features: ['完成账号开通', '接入 1 款官方工具', '适合轻度日常使用'],
-      featured: false,
+      id: 'redeem',
+      name: '兑换码充值（立即到账）',
+      description: '输入兑换码后立即到账',
     },
     {
-      id: 'standard',
-      name: '标准参考',
-      price: '¥99',
-      quotaLabel: '适合日常办公',
-      features: ['覆盖常用模型调用', '支持 Codex 与 DeepSeek Harness', '适合稳定日常使用'],
-      featured: true,
-    },
-    {
-      id: 'pro',
-      name: '专业参考',
-      price: '¥299',
-      quotaLabel: '适合高频使用',
-      features: ['更高可用额度', '适合连续项目协作', '优先客服支持'],
-      featured: false,
+      id: 'contact',
+      name: '微信 / 支付宝（联系晴幼获取兑换码）',
+      description: '联系晴幼获取兑换码后再完成充值',
     },
   ],
 

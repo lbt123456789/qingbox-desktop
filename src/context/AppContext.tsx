@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { appConfig } from '../config/appConfig';
 import * as api from '../lib/api';
-import { demoApiKey, demoLogs, demoTools, demoUser } from '../lib/demo';
+import { demoApiKey, demoLogs, demoRecharges, demoTools, demoUser } from '../lib/demo';
 import {
   clearSession,
   dismissAnnouncement,
@@ -30,6 +30,7 @@ import type {
   AuthSession,
   PageId,
   ToastState,
+  RechargeRecord,
   ToolDetection,
   UsageLog,
   UserProfile,
@@ -44,6 +45,7 @@ interface AppContextValue {
   page: PageId;
   tools: ToolDetection | null;
   logs: UsageLog[];
+  recharges: RechargeRecord[];
   todayUsage: number;
   backendOnline: boolean;
   announcementVisible: boolean;
@@ -66,6 +68,7 @@ interface AppContextValue {
   refreshAccount: () => Promise<void>;
   refreshTools: () => Promise<void>;
   refreshLogs: () => Promise<void>;
+  refreshRecharges: () => Promise<void>;
   syncKey: () => Promise<string>;
   redeem: (code: string) => Promise<number>;
   markToolConfigured: (tool: 'codex' | 'dsh') => void;
@@ -81,6 +84,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [page, setPage] = useState<PageId>('dashboard');
   const [tools, setTools] = useState<ToolDetection | null>(null);
   const [logs, setLogs] = useState<UsageLog[]>([]);
+  const [recharges, setRecharges] = useState<RechargeRecord[]>([]);
   const [todayUsage, setTodayUsage] = useState(0);
   const [backendOnline, setBackendOnline] = useState(false);
   const [announcementVisible, setAnnouncementVisible] = useState(
@@ -135,11 +139,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [session, showToast]);
 
+  const refreshRecharges = useCallback(async () => {
+    if (!session) return;
+    if (session.mode === 'demo') {
+      setRecharges((current) => (current.length > 0 ? current : demoRecharges));
+      return;
+    }
+    try {
+      setRecharges(await api.fetchTopUps(session));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '读取充值记录失败', 'error');
+    }
+  }, [session, showToast]);
+
   const refreshAccount = useCallback(async () => {
     if (!session) return;
     if (session.mode === 'demo') {
-      setUser(demoUser);
-      setApiKey(demoApiKey);
+      setUser((current) => current ?? demoUser);
+      setApiKey((current) => current || demoApiKey);
       setBackendOnline(false);
       return;
     }
@@ -173,6 +190,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saveApiKey(demoApiKey);
     setTools(demoTools);
     setLogs(demoLogs);
+    setRecharges(demoRecharges);
     setTodayUsage(268000);
     setBackendOnline(false);
     setPage('dashboard');
@@ -230,6 +248,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setApiKey('');
     setTools(null);
     setLogs([]);
+    setRecharges([]);
     setTodayUsage(0);
     setPage('dashboard');
   }, []);
@@ -251,16 +270,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (code: string) => {
       if (!session) throw new Error('请先登录');
       if (session.mode === 'demo') {
+        const added = 5000000;
         setUser((current) =>
-          current ? { ...current, quota: current.quota + 5000000 } : current,
+          current ? { ...current, quota: current.quota + added } : current,
         );
-        return 5000000;
+        setRecharges((current) => [
+          {
+            id: Date.now(),
+            createdAt: Math.floor(Date.now() / 1000),
+            typeLabel: '充值',
+            method: '兑换码',
+            amountUsd: added / appConfig.quotaPerUnit,
+            status: 'credited',
+          },
+          ...current,
+        ]);
+        return added;
       }
       const added = await api.topUp(session, code);
       await refreshAccount();
+      await refreshRecharges();
       return added;
     },
-    [refreshAccount, session],
+    [refreshAccount, refreshRecharges, session],
   );
 
   const markToolConfigured = useCallback((tool: 'codex' | 'dsh') => {
@@ -282,6 +314,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUser(demoUser);
         setTools(demoTools);
         setLogs(demoLogs);
+        setRecharges(demoRecharges);
         setTodayUsage(268000);
       }
     }
@@ -293,8 +326,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!session || session.mode === 'demo') return;
     void refreshAccount();
     void refreshLogs();
+    void refreshRecharges();
     void refreshTools();
-  }, [session, refreshAccount, refreshLogs, refreshTools]);
+  }, [session, refreshAccount, refreshLogs, refreshRecharges, refreshTools]);
 
   useEffect(() => {
     if (!session || session.mode === 'demo') {
@@ -330,6 +364,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       page,
       tools,
       logs,
+      recharges,
       todayUsage,
       backendOnline,
       announcementVisible,
@@ -350,6 +385,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshAccount,
       refreshTools,
       refreshLogs,
+      refreshRecharges,
       syncKey,
       redeem,
       markToolConfigured,
@@ -367,6 +403,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       redeem,
       refreshAccount,
       refreshLogs,
+      refreshRecharges,
       refreshTools,
       register,
       sendCode,
@@ -381,6 +418,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       tools,
       user,
       logs,
+      recharges,
     ],
   );
 
