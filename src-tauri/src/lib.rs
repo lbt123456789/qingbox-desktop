@@ -5,6 +5,7 @@ mod diagnostics;
 mod http_client;
 mod launch;
 mod paths;
+mod scenario;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -22,6 +23,10 @@ pub fn run() {
             commands::run_diagnostics,
             commands::check_backend,
             commands::http_request,
+            commands::pick_work_folder,
+            commands::prepare_sample_workspace,
+            commands::export_markdown_file,
+            commands::run_scenario_task,
         ])
         .run(tauri::generate_context!())
         .expect("error while running QingBox");

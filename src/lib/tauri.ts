@@ -73,6 +73,29 @@ export async function httpRequestNative(request: {
   return invokeCommand('http_request', { request });
 }
 
+export async function pickWorkFolderNative(): Promise<string | null> {
+  return invokeCommand<string | null>('pick_work_folder');
+}
+
+export async function prepareSampleWorkspaceNative(
+  scenarioId: string,
+  files: { name: string; content: string }[],
+): Promise<string> {
+  return invokeCommand<string>('prepare_sample_workspace', { scenarioId, files });
+}
+
+export async function exportMarkdownFileNative(filename: string, content: string): Promise<string> {
+  return invokeCommand<string>('export_markdown_file', { filename, content });
+}
+
+export async function runScenarioTaskNative(
+  folder: string,
+  engine: string,
+  prompt: string,
+): Promise<{ ok: boolean; message: string; taskFile: string }> {
+  return invokeCommand('run_scenario_task', { folder, engine, prompt });
+}
+
 export async function openExternal(url: string): Promise<void> {
   if (isTauriRuntime()) {
     const { openUrl } = await import('@tauri-apps/plugin-opener');

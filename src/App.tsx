@@ -5,6 +5,7 @@ import { AccountPage } from './pages/AccountPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { ScenariosPage } from './pages/ScenariosPage';
 import { ToolsPage } from './pages/ToolsPage';
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
       <main className="min-w-0 flex-1 overflow-auto px-8 py-7">
         {page === 'dashboard' ? <DashboardPage /> : null}
         {page === 'tools' ? <ToolsPage /> : null}
+        {page === 'scenarios' ? <ScenariosPage /> : null}
         {page === 'account' ? <AccountPage /> : null}
         {page === 'diagnostics' ? <DiagnosticsPage /> : null}
       </main>

@@ -3,6 +3,7 @@ use crate::detect::{self, ToolDetection};
 use crate::diagnostics::{self, DiagnosticItem};
 use crate::http_client::{self, HttpRequest, HttpResponse};
 use crate::launch::{self, ActionResult};
+use crate::scenario::{self, SampleFile, ScenarioRunResult};
 
 #[tauri::command]
 pub fn get_platform() -> String {
@@ -58,4 +59,24 @@ pub async fn check_backend(server_url: String) -> Result<HttpResponse, String> {
 #[tauri::command]
 pub async fn http_request(request: HttpRequest) -> Result<HttpResponse, String> {
     http_client::send(request).await
+}
+
+#[tauri::command]
+pub fn pick_work_folder() -> Result<Option<String>, String> {
+    scenario::pick_work_folder()
+}
+
+#[tauri::command]
+pub fn prepare_sample_workspace(scenario_id: String, files: Vec<SampleFile>) -> Result<String, String> {
+    scenario::prepare_sample_workspace(&scenario_id, &files)
+}
+
+#[tauri::command]
+pub fn export_markdown_file(filename: String, content: String) -> Result<String, String> {
+    scenario::export_markdown_file(&filename, &content)
+}
+
+#[tauri::command]
+pub fn run_scenario_task(folder: String, engine: String, prompt: String) -> Result<ScenarioRunResult, String> {
+    scenario::run_scenario_task(&folder, &engine, &prompt)
 }

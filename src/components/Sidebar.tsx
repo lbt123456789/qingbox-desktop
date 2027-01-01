@@ -3,6 +3,7 @@ import {
   LogOut,
   Moon,
   Settings,
+  Sparkles,
   Stethoscope,
   Sun,
   Wallet,
@@ -18,6 +19,7 @@ import { Logo } from './Logo';
 const NAV: { id: PageId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: '工作台', icon: LayoutDashboard },
   { id: 'tools', label: '工具中心', icon: Wrench },
+  { id: 'scenarios', label: '场景工坊', icon: Sparkles },
   { id: 'account', label: '账户与充值', icon: Wallet },
   { id: 'diagnostics', label: '诊断与帮助', icon: Stethoscope },
 ];
