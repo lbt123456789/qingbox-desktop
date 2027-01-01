@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Blocks,
   BookOpen,
   LayoutGrid,
   Search,
-  Sparkles,
   Wrench,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { CURATED_MATERIALS, SCENARIO_PACKS } from '../data/scenarioPacks';
+import { CAPABILITY_PLUGINS } from '../data/pluginRegistry';
+import { CURATED_MATERIALS } from '../data/scenarioPacks';
 import type { PageId } from '../types';
 
 interface CommandItem {
@@ -24,8 +25,7 @@ export function CommandPalette() {
     commandOpen,
     setCommandOpen,
     setPage,
-    setWorkshopTab,
-    openScenario,
+    openPlugin,
     openMaterial,
   } = useApp();
   const [query, setQuery] = useState('');
@@ -39,41 +39,19 @@ export function CommandPalette() {
     return [
       { id: 'page-dashboard', title: '工作台', hint: '页面', group: '页面', keywords: '工作台 dashboard', run: go('dashboard') },
       { id: 'page-tools', title: '工具中心', hint: '页面', group: '页面', keywords: '工具中心 tools', run: go('tools') },
-      {
-        id: 'page-scenarios',
-        title: '场景工坊',
-        hint: '页面',
-        group: '页面',
-        keywords: '场景工坊 scenarios',
-        run: () => {
-          setPage('scenarios');
-          setWorkshopTab('all');
-          setCommandOpen(false);
-        },
-      },
-      {
-        id: 'page-materials',
-        title: '精选素材',
-        hint: '页面',
-        group: '页面',
-        keywords: '精选素材 素材库',
-        run: () => {
-          setPage('scenarios');
-          setWorkshopTab('library');
-          setCommandOpen(false);
-        },
-      },
+      { id: 'page-plugins', title: '能力插件', hint: '页面', group: '页面', keywords: '能力插件 plugins', run: go('plugins') },
+      { id: 'page-materials', title: '精选素材', hint: '页面', group: '页面', keywords: '精选素材 素材库', run: go('materials') },
       { id: 'page-account', title: '余额充值', hint: '页面', group: '页面', keywords: '余额充值 账户', run: go('account') },
       { id: 'page-diagnostics', title: '诊断与帮助', hint: '页面', group: '页面', keywords: '诊断 帮助', run: go('diagnostics') },
       { id: 'tool-codex', title: 'Codex', hint: '工具', group: '工具', keywords: 'codex 工具', run: go('tools') },
       { id: 'tool-dsh', title: 'DeepSeek Harness', hint: '工具', group: '工具', keywords: 'deepseek harness dsh 工具', run: go('tools') },
-      ...SCENARIO_PACKS.map((scenario) => ({
-        id: `scenario-${scenario.id}`,
-        title: scenario.title,
-        hint: scenario.categoryLabel,
-        group: '场景',
-        keywords: `${scenario.title} ${scenario.outcome} ${scenario.categoryLabel}`,
-        run: () => openScenario(scenario.id),
+      ...CAPABILITY_PLUGINS.map((plugin) => ({
+        id: `plugin-${plugin.id}`,
+        title: plugin.name,
+        hint: plugin.category,
+        group: '插件',
+        keywords: `${plugin.name} ${plugin.benefit} ${plugin.category} ${plugin.examples.join(' ')}`,
+        run: () => openPlugin(plugin.id),
       })),
       ...CURATED_MATERIALS.map((material) => ({
         id: `material-${material.id}`,
@@ -84,7 +62,7 @@ export function CommandPalette() {
         run: () => openMaterial(material.id),
       })),
     ];
-  }, [openMaterial, openScenario, setCommandOpen, setPage, setWorkshopTab]);
+  }, [openMaterial, openPlugin, setCommandOpen, setPage]);
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -132,7 +110,7 @@ export function CommandPalette() {
           <input
             autoFocus
             className="h-12 w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
-            placeholder="搜索工具、场景、素材..."
+            placeholder="搜索工具、插件、素材..."
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -185,7 +163,7 @@ export function CommandPalette() {
 
 function ResultIcon({ group }: { group: string }) {
   if (group === '工具') return <Wrench size={15} />;
-  if (group === '场景') return <Sparkles size={15} />;
+  if (group === '插件') return <Blocks size={15} />;
   if (group === '素材') return <BookOpen size={15} />;
   if (group === '页面') return <LayoutGrid size={15} />;
   return <Search size={15} />;

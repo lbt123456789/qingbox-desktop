@@ -1,7 +1,5 @@
-import type { WorkshopTab } from '../types';
-
-export type { WorkshopTab };
 export type ScenarioCategory = 'ecommerce' | 'career';
+export type WorkshopTab = 'all' | 'ecommerce' | 'career' | 'library';
 export type ScenarioIcon =
   | 'message'
   | 'package'

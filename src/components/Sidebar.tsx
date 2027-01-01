@@ -1,11 +1,11 @@
 import {
+  Blocks,
   BookOpen,
   LayoutGrid,
   LogOut,
   Moon,
   Search,
   Settings,
-  Sparkles,
   Stethoscope,
   Sun,
   Wallet,
@@ -20,33 +20,33 @@ import { Logo } from './Logo';
 
 const GROUPS: {
   title: string;
-  items: { id: string; label: string; icon: typeof LayoutGrid; page: PageId; library?: boolean }[];
+  items: { id: PageId; label: string; icon: typeof LayoutGrid }[];
 }[] = [
   {
     title: '常用',
     items: [
-      { id: 'dashboard', label: '工作台', icon: LayoutGrid, page: 'dashboard' },
-      { id: 'tools', label: '工具中心', icon: Wrench, page: 'tools' },
+      { id: 'dashboard', label: '工作台', icon: LayoutGrid },
+      { id: 'tools', label: '工具中心', icon: Wrench },
     ],
   },
   {
-    title: '效率与素材',
+    title: '效率与扩展',
     items: [
-      { id: 'scenarios', label: '场景工坊', icon: Sparkles, page: 'scenarios' },
-      { id: 'materials', label: '精选素材', icon: BookOpen, page: 'scenarios', library: true },
+      { id: 'plugins', label: '能力插件', icon: Blocks },
+      { id: 'materials', label: '精选素材', icon: BookOpen },
     ],
   },
   {
     title: '账户与系统',
     items: [
-      { id: 'account', label: '余额充值', icon: Wallet, page: 'account' },
-      { id: 'diagnostics', label: '诊断与帮助', icon: Stethoscope, page: 'diagnostics' },
+      { id: 'account', label: '余额充值', icon: Wallet },
+      { id: 'diagnostics', label: '诊断与帮助', icon: Stethoscope },
     ],
   },
 ];
 
 export function Sidebar() {
-  const { page, workshopTab, setPage, setWorkshopTab, setCommandOpen, user, logout } = useApp();
+  const { page, setPage, setCommandOpen, user, logout, enabledPluginIds } = useApp();
   const { theme, toggleTheme } = useTheme();
   const name = user?.displayName || user?.username || '未登录';
   const initial = name.slice(0, 1).toUpperCase();
@@ -70,7 +70,7 @@ export function Sidebar() {
           className="flex h-9 w-full items-center gap-1.5 rounded-lg border border-line bg-card px-2 text-left text-[11px] text-faint shadow-card transition hover:border-accent/30 hover:text-muted"
         >
           <Search size={13} />
-          <span className="min-w-0 flex-1 whitespace-nowrap">搜索工具、场景、素材...</span>
+          <span className="min-w-0 flex-1 whitespace-nowrap">搜索工具、插件、素材...</span>
           <kbd className="rounded border border-line bg-canvas px-1 py-0.5 text-[10px] text-faint">⌘K</kbd>
         </button>
       </div>
@@ -81,26 +81,24 @@ export function Sidebar() {
             <div className="px-2.5 pb-1.5 text-[11px] font-medium text-faint">{group.title}</div>
             <div className="space-y-0.5">
               {group.items.map((item) => {
-                const active = item.library
-                  ? page === 'scenarios' && workshopTab === 'library'
-                  : item.page === 'scenarios'
-                    ? page === 'scenarios' && workshopTab !== 'library'
-                    : page === item.page;
+                const active = page === item.id;
                 const Icon = item.icon;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      setPage(item.page);
-                      if (item.page === 'scenarios') setWorkshopTab(item.library ? 'library' : 'all');
-                    }}
+                    onClick={() => setPage(item.id)}
                     className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition ${
                       active ? 'bg-card font-medium text-ink shadow-card' : 'text-muted hover:bg-hover hover:text-ink'
                     }`}
                   >
                     <Icon size={16} strokeWidth={1.8} />
-                    {item.label}
+                    <span className="flex-1 text-left">{item.label}</span>
+                    {item.id === 'plugins' ? (
+                      <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                        {enabledPluginIds.length}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}

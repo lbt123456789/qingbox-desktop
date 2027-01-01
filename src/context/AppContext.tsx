@@ -38,8 +38,8 @@ import type {
   ToolDetection,
   UsageLog,
   UserProfile,
-  WorkshopTab,
 } from '../types';
+import { listEnabledPlugins } from '../lib/plugins';
 
 interface AppContextValue {
   ready: boolean;
@@ -48,10 +48,10 @@ interface AppContextValue {
   user: UserProfile | null;
   apiKey: string;
   page: PageId;
-  workshopTab: WorkshopTab;
   commandOpen: boolean;
-  focusScenarioId: string | null;
+  focusPluginId: string | null;
   focusMaterialId: string | null;
+  enabledPluginIds: string[];
   tools: ToolDetection | null;
   logs: UsageLog[];
   recharges: RechargeRecord[];
@@ -63,11 +63,12 @@ interface AppContextValue {
   routes: ServiceRoute[];
   activeRouteId: string;
   setPage: (page: PageId) => void;
-  setWorkshopTab: (tab: WorkshopTab) => void;
   setCommandOpen: (open: boolean) => void;
-  openScenario: (scenarioId: string) => void;
+  openPlugin: (pluginId: string) => void;
   openMaterial: (materialId: string) => void;
-  clearWorkshopFocus: () => void;
+  clearFocus: () => void;
+  refreshPlugins: () => Promise<void>;
+  setEnabledPluginIds: (ids: string[]) => void;
   setServerUrl: (url: string) => void;
   setActiveRoute: (routeId: string) => void;
   saveRouteUrl: (routeId: string, url: string) => void;
@@ -101,10 +102,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [page, setPage] = useState<PageId>('dashboard');
-  const [workshopTab, setWorkshopTab] = useState<WorkshopTab>('all');
   const [commandOpen, setCommandOpen] = useState(false);
-  const [focusScenarioId, setFocusScenarioId] = useState<string | null>(null);
+  const [focusPluginId, setFocusPluginId] = useState<string | null>(null);
   const [focusMaterialId, setFocusMaterialId] = useState<string | null>(null);
+  const [enabledPluginIds, setEnabledPluginIds] = useState<string[]>([]);
   const [tools, setTools] = useState<ToolDetection | null>(null);
   const [logs, setLogs] = useState<UsageLog[]>([]);
   const [recharges, setRecharges] = useState<RechargeRecord[]>([]);
@@ -126,26 +127,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const tauriAvailable = isTauriRuntime();
 
-  const openScenario = useCallback((scenarioId: string) => {
-    setPage('scenarios');
-    setWorkshopTab('all');
+  const openPlugin = useCallback((pluginId: string) => {
+    setPage('plugins');
     setFocusMaterialId(null);
-    setFocusScenarioId(scenarioId);
+    setFocusPluginId(pluginId);
     setCommandOpen(false);
   }, []);
 
   const openMaterial = useCallback((materialId: string) => {
-    setPage('scenarios');
-    setWorkshopTab('library');
-    setFocusScenarioId(null);
+    setPage('materials');
+    setFocusPluginId(null);
     setFocusMaterialId(materialId);
     setCommandOpen(false);
   }, []);
 
-  const clearWorkshopFocus = useCallback(() => {
-    setFocusScenarioId(null);
+  const clearFocus = useCallback(() => {
+    setFocusPluginId(null);
     setFocusMaterialId(null);
   }, []);
+
+  const refreshPlugins = useCallback(async () => {
+    const demo = session?.mode === 'demo' || !tauriAvailable;
+    try {
+      setEnabledPluginIds(await listEnabledPlugins(demo));
+    } catch {
+      setEnabledPluginIds([]);
+    }
+  }, [session?.mode, tauriAvailable]);
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
     const id = Date.now();
@@ -441,6 +449,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!session) {
+      setEnabledPluginIds([]);
+      return;
+    }
+    void refreshPlugins();
+  }, [refreshPlugins, session]);
+
+  useEffect(() => {
     if (!session || session.mode === 'demo') return;
     void refreshAccount();
     void refreshLogs();
@@ -480,10 +496,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       user,
       apiKey,
       page,
-      workshopTab,
       commandOpen,
-      focusScenarioId,
+      focusPluginId,
       focusMaterialId,
+      enabledPluginIds,
       tools,
       logs,
       recharges,
@@ -495,11 +511,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       routes,
       activeRouteId,
       setPage,
-      setWorkshopTab,
       setCommandOpen,
-      openScenario,
+      openPlugin,
       openMaterial,
-      clearWorkshopFocus,
+      clearFocus,
+      refreshPlugins,
+      setEnabledPluginIds,
       setServerUrl,
       setActiveRoute,
       saveRouteUrl,
@@ -530,13 +547,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       markToolConfigured,
-      clearWorkshopFocus,
+      clearFocus,
       commandOpen,
+      enabledPluginIds,
       focusMaterialId,
-      focusScenarioId,
+      focusPluginId,
       openMaterial,
-      openScenario,
+      openPlugin,
       page,
+      refreshPlugins,
       ready,
       completeAlipayOrder,
       createAlipayOrder,
@@ -560,7 +579,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       todayUsage,
       tools,
       user,
-      workshopTab,
       logs,
       recharges,
     ],

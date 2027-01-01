@@ -4,6 +4,7 @@ mod detect;
 mod diagnostics;
 mod http_client;
 mod launch;
+mod mcp_plugins;
 mod paths;
 mod scenario;
 
@@ -28,6 +29,8 @@ pub fn run() {
             commands::prepare_sample_workspace,
             commands::export_markdown_file,
             commands::run_scenario_task,
+            commands::list_codex_mcp_plugins,
+            commands::toggle_codex_mcp_plugin,
         ])
         .run(tauri::generate_context!())
         .expect("error while running QingBox");

@@ -96,6 +96,20 @@ export async function runScenarioTaskNative(
   return invokeCommand('run_scenario_task', { folder, engine, prompt });
 }
 
+export async function listCodexMcpPluginsNative(): Promise<string[]> {
+  return invokeCommand<string[]>('list_codex_mcp_plugins');
+}
+
+export async function toggleCodexMcpPluginNative(
+  pluginId: string,
+  enabled: boolean,
+  command: string,
+  args: string[],
+  env: Record<string, string>,
+): Promise<{ ok: boolean; backup: string | null; message: string }> {
+  return invokeCommand('toggle_codex_mcp_plugin', { pluginId, enabled, command, args, env });
+}
+
 export async function openExternal(url: string): Promise<void> {
   if (isTauriRuntime()) {
     const { openUrl } = await import('@tauri-apps/plugin-opener');

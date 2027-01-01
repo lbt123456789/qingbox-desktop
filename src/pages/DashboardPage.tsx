@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
+  Blocks,
   Check,
   ChevronRight,
   Copy,
@@ -191,6 +192,10 @@ export function DashboardPage() {
               <button type="button" className="btn-primary h-10 rounded-xl px-4" onClick={() => void openPrimaryTool()}>
                 {primaryTool.label}
                 <ArrowRight size={15} />
+              </button>
+              <button type="button" className="btn-secondary h-10 rounded-xl" onClick={() => setPage('plugins')}>
+                <Blocks size={14} />
+                能力插件
               </button>
               <button type="button" className="btn-secondary h-10 rounded-xl" onClick={() => setPage('tools')}>
                 <Wrench size={14} />

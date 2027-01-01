@@ -1,6 +1,4 @@
-export type PageId = 'dashboard' | 'tools' | 'scenarios' | 'account' | 'diagnostics';
-
-export type WorkshopTab = 'all' | 'ecommerce' | 'career' | 'library';
+export type PageId = 'dashboard' | 'tools' | 'plugins' | 'materials' | 'account' | 'diagnostics';
 
 export type SessionMode = 'live' | 'demo';
 

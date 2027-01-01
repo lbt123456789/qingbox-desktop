@@ -3,6 +3,8 @@ use crate::detect::{self, ToolDetection};
 use crate::diagnostics::{self, DiagnosticItem};
 use crate::http_client::{self, HttpRequest, HttpResponse};
 use crate::launch::{self, ActionResult};
+use crate::mcp_plugins::{self, TogglePluginResult};
+use std::collections::HashMap;
 use crate::scenario::{self, SampleFile, ScenarioRunResult};
 
 #[tauri::command]
@@ -84,4 +86,20 @@ pub fn export_markdown_file(filename: String, content: String) -> Result<String,
 #[tauri::command]
 pub fn run_scenario_task(folder: String, engine: String, prompt: String) -> Result<ScenarioRunResult, String> {
     scenario::run_scenario_task(&folder, &engine, &prompt)
+}
+
+#[tauri::command]
+pub fn list_codex_mcp_plugins() -> Result<Vec<String>, String> {
+    mcp_plugins::list_enabled()
+}
+
+#[tauri::command]
+pub fn toggle_codex_mcp_plugin(
+    plugin_id: String,
+    enabled: bool,
+    command: String,
+    args: Vec<String>,
+    env: HashMap<String, String>,
+) -> Result<TogglePluginResult, String> {
+    mcp_plugins::toggle(&plugin_id, enabled, &command, &args, &env)
 }
