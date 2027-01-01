@@ -1,12 +1,17 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { appConfig } from '../config/appConfig';
 import { Logo } from '../components/Logo';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
+import { fetchEmailVerificationRequired } from '../lib/api';
+
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
 
 export function AuthPage() {
-  const { login, register, sendCode, enterDemo, serverUrl, setServerUrl, showToast } = useApp();
+  const { login, register, sendCode, enterDemo, serverUrl, setServerUrl, showToast, session } = useApp();
   const { theme, toggleTheme } = useTheme();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
@@ -16,9 +21,47 @@ export function AuthPage() {
   const [serverOpen, setServerOpen] = useState(false);
   const [draftUrl, setDraftUrl] = useState(serverUrl);
   const [busy, setBusy] = useState(false);
+  const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
+
+  useEffect(() => {
+    setDraftUrl(serverUrl);
+    let cancelled = false;
+    setEmailVerificationRequired(false);
+    void fetchEmailVerificationRequired(serverUrl).then((required) => {
+      if (!cancelled) {
+        setEmailVerificationRequired(required);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [serverUrl]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!username.trim()) {
+      showToast('请填写用户名', 'error');
+      return;
+    }
+    if (!password) {
+      showToast('请填写密码', 'error');
+      return;
+    }
+    if (mode === 'register') {
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail) {
+        showToast('请填写邮箱', 'error');
+        return;
+      }
+      if (!isValidEmail(trimmedEmail)) {
+        showToast('请填写有效的邮箱地址', 'error');
+        return;
+      }
+      if (emailVerificationRequired && !code.trim()) {
+        showToast('请填写邮箱验证码', 'error');
+        return;
+      }
+    }
     setBusy(true);
     try {
       if (mode === 'login') {
@@ -27,10 +70,12 @@ export function AuthPage() {
         await register({
           username: username.trim(),
           password,
-          email: email.trim() || undefined,
-          verificationCode: code.trim() || undefined,
+          email: email.trim(),
+          verificationCode: emailVerificationRequired ? code.trim() || undefined : undefined,
         });
-        setMode('login');
+        if (!session) {
+          setMode('login');
+        }
       }
     } catch (error) {
       showToast(error instanceof Error ? error.message : '操作失败', 'error');
@@ -70,11 +115,54 @@ export function AuthPage() {
           </button>
         </div>
 
-        <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
+        <form className="space-y-3" noValidate onSubmit={(event) => void onSubmit(event)}>
           <label className="block text-[12px] text-muted">
             用户名
             <input className="input mt-1.5" value={username} onChange={(e) => setUsername(e.target.value)} required />
           </label>
+          {mode === 'register' ? (
+            <label className="block text-[12px] text-muted">
+              邮箱
+              <input
+                className="input mt-1.5"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </label>
+          ) : null}
+          {mode === 'register' && emailVerificationRequired ? (
+            <div className="flex gap-2">
+              <input
+                className="input"
+                placeholder="邮箱验证码"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="btn-secondary shrink-0"
+                onClick={() => {
+                  const trimmedEmail = email.trim();
+                  if (!trimmedEmail) {
+                    showToast('请先填写邮箱', 'error');
+                    return;
+                  }
+                  if (!isValidEmail(trimmedEmail)) {
+                    showToast('请填写有效的邮箱地址', 'error');
+                    return;
+                  }
+                  void sendCode(trimmedEmail).catch((error: unknown) => {
+                    showToast(error instanceof Error ? error.message : '发送失败', 'error');
+                  });
+                }}
+              >
+                获取验证码
+              </button>
+            </div>
+          ) : null}
           <label className="block text-[12px] text-muted">
             密码
             <input
@@ -85,36 +173,8 @@ export function AuthPage() {
               required
             />
           </label>
-          {mode === 'register' ? (
-            <>
-              <label className="block text-[12px] text-muted">
-                邮箱（如站点开启验证则必填）
-                <input className="input mt-1.5" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </label>
-              <div className="flex gap-2">
-                <input
-                  className="input"
-                  placeholder="邮箱验证码"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn-secondary shrink-0"
-                  onClick={() => {
-                    if (!email.trim()) {
-                      showToast('请先填写邮箱', 'error');
-                      return;
-                    }
-                    void sendCode(email.trim()).catch((error: unknown) => {
-                      showToast(error instanceof Error ? error.message : '发送失败', 'error');
-                    });
-                  }}
-                >
-                  获取验证码
-                </button>
-              </div>
-            </>
+          {mode === 'register' && !emailVerificationRequired ? (
+            <p className="text-[12px] leading-5 text-muted">请填写真实邮箱方便管理；当前免验证码可直接注册</p>
           ) : null}
 
           <button type="submit" className="btn-primary mt-1 w-full" disabled={busy}>

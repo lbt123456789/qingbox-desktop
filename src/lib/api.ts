@@ -150,9 +150,19 @@ export async function register(
   serverUrl: string,
   payload: { username: string; password: string; email?: string; verification_code?: string },
 ): Promise<void> {
+  const body: { username: string; password: string; email?: string; verification_code?: string } = {
+    username: payload.username,
+    password: payload.password,
+  };
+  if (payload.email !== undefined) {
+    body.email = payload.email;
+  }
+  if (payload.verification_code) {
+    body.verification_code = payload.verification_code;
+  }
   await request(serverUrl, '/api/user/register', {
     method: 'POST',
-    body: payload,
+    body,
   });
 }
 
@@ -364,6 +374,18 @@ export async function checkStatus(serverUrl: string): Promise<boolean> {
   try {
     await request(serverUrl, '/api/status');
     return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchEmailVerificationRequired(serverUrl: string): Promise<boolean> {
+  try {
+    const data = await request<unknown>(serverUrl, '/api/status');
+    const record = asRecord(data);
+    const nested = asRecord(record.data);
+    const flag = record.email_verification ?? nested.email_verification;
+    return flag === true;
   } catch {
     return false;
   }
