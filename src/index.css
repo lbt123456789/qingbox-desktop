@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --canvas: #ffffff;
-  --sidebar: #f7f7f9;
+  --canvas: #f6f7f9;
+  --sidebar: #f3f4f6;
   --card: #ffffff;
   --ink: #111827;
   --muted: #6b7280;
@@ -21,9 +21,9 @@
 }
 
 .dark {
-  --canvas: #0f1115;
-  --sidebar: #15181e;
-  --card: #1c2028;
+  --canvas: #0d1016;
+  --sidebar: #11151c;
+  --card: #151922;
   --ink: #f3f4f6;
   --muted: #9ca3af;
   --faint: #6b7280;
@@ -76,6 +76,6 @@ textarea {
   }
 
   .input {
-    @apply h-10 w-full rounded-lg border border-line bg-canvas px-3 text-[13px] text-ink outline-none transition placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-emerald-500/15;
+    @apply h-10 w-full rounded-lg border border-line bg-card px-3 text-[13px] text-ink outline-none transition placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-emerald-500/15;
   }
 }

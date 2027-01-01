@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   BookOpen,
   ChartColumn,
@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
+import { MATERIAL_ACCENTS, ScenarioCover } from '../components/ScenarioCover';
 import { CodexBadge, DshBadge } from '../components/ToolIcons';
 import { useApp } from '../context/AppContext';
 import {
@@ -24,7 +25,6 @@ import {
   type CuratedMaterial,
   type ScenarioIcon,
   type ScenarioPack,
-  type WorkshopTab,
 } from '../data/scenarioPacks';
 import {
   exportMarkdownFileNative,
@@ -46,8 +46,7 @@ const ICONS: Record<ScenarioIcon, typeof Sparkles> = {
 type EngineId = 'codex' | 'dsh';
 
 export function ScenariosPage() {
-  const { showToast } = useApp();
-  const [tab, setTab] = useState<WorkshopTab>('all');
+  const { showToast, workshopTab: tab, setWorkshopTab: setTab, focusScenarioId, focusMaterialId, clearWorkshopFocus } = useApp();
   const [activeScenario, setActiveScenario] = useState<ScenarioPack | null>(null);
   const [previewMaterial, setPreviewMaterial] = useState<CuratedMaterial | null>(null);
 
@@ -57,6 +56,21 @@ export function ScenariosPage() {
     }
     return SCENARIO_PACKS;
   }, [tab]);
+
+  useEffect(() => {
+    if (focusScenarioId) {
+      const scenario = SCENARIO_PACKS.find((item) => item.id === focusScenarioId) ?? null;
+      setActiveScenario(scenario);
+      setPreviewMaterial(null);
+      clearWorkshopFocus();
+    }
+    if (focusMaterialId) {
+      const material = CURATED_MATERIALS.find((item) => item.id === focusMaterialId) ?? null;
+      setPreviewMaterial(material);
+      setActiveScenario(null);
+      clearWorkshopFocus();
+    }
+  }, [clearWorkshopFocus, focusMaterialId, focusScenarioId]);
 
   async function copyMaterial(material: CuratedMaterial) {
     try {
@@ -112,14 +126,23 @@ export function ScenariosPage() {
       {tab === 'library' ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {CURATED_MATERIALS.map((material) => (
-            <article key={material.id} className="flex flex-col rounded-2xl border border-line bg-card p-5 shadow-card">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-accent">
-                  {material.categoryLabel}
-                </span>
-                <span className="rounded-full bg-pill px-2.5 py-1 text-[12px] text-muted">{material.format}</span>
+            <article key={material.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+              <div className={`h-1.5 ${MATERIAL_ACCENTS[material.id] ?? 'bg-accent'}`} />
+              <div className="flex flex-1 flex-col p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-canvas text-muted">
+                  <FileText size={18} strokeWidth={1.8} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-accent">
+                      {material.categoryLabel}
+                    </span>
+                    <span className="rounded-full bg-pill px-2.5 py-1 text-[12px] text-muted">{material.format}</span>
+                  </div>
+                  <h2 className="mt-2 text-[15px] font-semibold leading-6 text-ink">{material.title}</h2>
+                </div>
               </div>
-              <h2 className="mt-3 text-[15px] font-semibold leading-6 text-ink">{material.title}</h2>
               <p className="mt-2 flex-1 text-[13px] leading-6 text-muted">{material.description}</p>
               <div className="mt-4 grid grid-cols-3 gap-2">
                 <button type="button" className="btn-secondary h-8 px-2 text-[12px]" onClick={() => setPreviewMaterial(material)}>
@@ -135,6 +158,7 @@ export function ScenariosPage() {
                   导出到本地
                 </button>
               </div>
+              </div>
             </article>
           ))}
         </div>
@@ -143,25 +167,26 @@ export function ScenariosPage() {
           {scenarios.map((scenario) => {
             const Icon = ICONS[scenario.icon];
             return (
-              <article key={scenario.id} className="flex flex-col rounded-2xl border border-line bg-card p-5 shadow-card">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-accent">
-                    <Icon size={18} strokeWidth={1.8} />
+              <article key={scenario.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+                <ScenarioCover
+                  scenarioId={scenario.id}
+                  category={scenario.categoryLabel}
+                  icon={<Icon size={18} strokeWidth={1.8} />}
+                />
+                <div className="flex flex-1 flex-col p-4">
+                  <h2 className="text-[15px] font-semibold text-ink">{scenario.title}</h2>
+                  <p className="mt-2 line-clamp-2 min-h-[48px] flex-1 text-[13px] leading-6 text-muted">{scenario.outcome}</p>
+                  <div className="mt-4 rounded-xl bg-canvas px-3 py-2 text-[12px] text-muted">
+                    输入: {scenario.inputLabel} → 输出: {scenario.outputLabel}
                   </div>
-                  <span className="rounded-full bg-pill px-2.5 py-1 text-[12px] text-muted">{scenario.categoryLabel}</span>
+                  <button
+                    type="button"
+                    className="btn-primary mt-4 h-9 w-full"
+                    onClick={() => setActiveScenario(scenario)}
+                  >
+                    立即使用 →
+                  </button>
                 </div>
-                <h2 className="mt-4 text-[15px] font-semibold text-ink">{scenario.title}</h2>
-                <p className="mt-2 line-clamp-2 min-h-[48px] flex-1 text-[13px] leading-6 text-muted">{scenario.outcome}</p>
-                <div className="mt-4 rounded-xl bg-sidebar px-3 py-2 text-[12px] text-muted">
-                  输入: {scenario.inputLabel} → 输出: {scenario.outputLabel}
-                </div>
-                <button
-                  type="button"
-                  className="btn-primary mt-4 h-9 w-full"
-                  onClick={() => setActiveScenario(scenario)}
-                >
-                  立即使用 →
-                </button>
               </article>
             );
           })}

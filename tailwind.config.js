@@ -31,8 +31,8 @@ export default {
         mono: ['"SF Mono"', 'ui-monospace', 'Menlo', 'Consolas', 'monospace'],
       },
       boxShadow: {
-        card: '0 1px 1px rgba(17, 24, 39, 0.03)',
-        pop: '0 12px 40px rgba(17, 24, 39, 0.10)',
+        card: '0 1px 2px rgba(17, 24, 39, 0.04), 0 8px 24px rgba(17, 24, 39, 0.03)',
+        pop: '0 16px 48px rgba(17, 24, 39, 0.14)',
       },
     },
   },

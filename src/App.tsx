@@ -1,3 +1,4 @@
+import { CommandPalette } from './components/CommandPalette';
 import { Sidebar } from './components/Sidebar';
 import { Toast } from './components/Toast';
 import { useApp } from './context/AppContext';
@@ -34,6 +35,7 @@ export default function App() {
         {page === 'account' ? <AccountPage /> : null}
         {page === 'diagnostics' ? <DiagnosticsPage /> : null}
       </main>
+      <CommandPalette />
       <Toast />
     </div>
   );

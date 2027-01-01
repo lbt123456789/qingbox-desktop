@@ -1,5 +1,7 @@
 export type PageId = 'dashboard' | 'tools' | 'scenarios' | 'account' | 'diagnostics';
 
+export type WorkshopTab = 'all' | 'ecommerce' | 'career' | 'library';
+
 export type SessionMode = 'live' | 'demo';
 
 export interface UserProfile {

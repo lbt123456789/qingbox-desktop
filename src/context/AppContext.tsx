@@ -38,6 +38,7 @@ import type {
   ToolDetection,
   UsageLog,
   UserProfile,
+  WorkshopTab,
 } from '../types';
 
 interface AppContextValue {
@@ -47,6 +48,10 @@ interface AppContextValue {
   user: UserProfile | null;
   apiKey: string;
   page: PageId;
+  workshopTab: WorkshopTab;
+  commandOpen: boolean;
+  focusScenarioId: string | null;
+  focusMaterialId: string | null;
   tools: ToolDetection | null;
   logs: UsageLog[];
   recharges: RechargeRecord[];
@@ -58,6 +63,11 @@ interface AppContextValue {
   routes: ServiceRoute[];
   activeRouteId: string;
   setPage: (page: PageId) => void;
+  setWorkshopTab: (tab: WorkshopTab) => void;
+  setCommandOpen: (open: boolean) => void;
+  openScenario: (scenarioId: string) => void;
+  openMaterial: (materialId: string) => void;
+  clearWorkshopFocus: () => void;
   setServerUrl: (url: string) => void;
   setActiveRoute: (routeId: string) => void;
   saveRouteUrl: (routeId: string, url: string) => void;
@@ -91,6 +101,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [page, setPage] = useState<PageId>('dashboard');
+  const [workshopTab, setWorkshopTab] = useState<WorkshopTab>('all');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [focusScenarioId, setFocusScenarioId] = useState<string | null>(null);
+  const [focusMaterialId, setFocusMaterialId] = useState<string | null>(null);
   const [tools, setTools] = useState<ToolDetection | null>(null);
   const [logs, setLogs] = useState<UsageLog[]>([]);
   const [recharges, setRecharges] = useState<RechargeRecord[]>([]);
@@ -111,6 +125,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return initialRoutes.find((route) => route.id === stored)?.url || initialRoutes[0]?.url || appConfig.defaultServerUrl;
   });
   const tauriAvailable = isTauriRuntime();
+
+  const openScenario = useCallback((scenarioId: string) => {
+    setPage('scenarios');
+    setWorkshopTab('all');
+    setFocusMaterialId(null);
+    setFocusScenarioId(scenarioId);
+    setCommandOpen(false);
+  }, []);
+
+  const openMaterial = useCallback((materialId: string) => {
+    setPage('scenarios');
+    setWorkshopTab('library');
+    setFocusScenarioId(null);
+    setFocusMaterialId(materialId);
+    setCommandOpen(false);
+  }, []);
+
+  const clearWorkshopFocus = useCallback(() => {
+    setFocusScenarioId(null);
+    setFocusMaterialId(null);
+  }, []);
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
     const id = Date.now();
@@ -308,6 +343,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRecharges([]);
     setTodayUsage(0);
     setPage('dashboard');
+    setCommandOpen(false);
   }, []);
 
   const syncKey = useCallback(async () => {
@@ -444,6 +480,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       user,
       apiKey,
       page,
+      workshopTab,
+      commandOpen,
+      focusScenarioId,
+      focusMaterialId,
       tools,
       logs,
       recharges,
@@ -455,6 +495,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       routes,
       activeRouteId,
       setPage,
+      setWorkshopTab,
+      setCommandOpen,
+      openScenario,
+      openMaterial,
+      clearWorkshopFocus,
       setServerUrl,
       setActiveRoute,
       saveRouteUrl,
@@ -485,6 +530,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       markToolConfigured,
+      clearWorkshopFocus,
+      commandOpen,
+      focusMaterialId,
+      focusScenarioId,
+      openMaterial,
+      openScenario,
       page,
       ready,
       completeAlipayOrder,
@@ -509,6 +560,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       todayUsage,
       tools,
       user,
+      workshopTab,
       logs,
       recharges,
     ],
