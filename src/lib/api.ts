@@ -159,7 +159,7 @@ export async function register(
   if (payload.email !== undefined) {
     body.email = payload.email;
   }
-  if (payload.verification_code) {
+  if (payload.verification_code !== undefined) {
     body.verification_code = payload.verification_code;
   }
   await request(serverUrl, '/api/user/register', {

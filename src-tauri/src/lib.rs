@@ -1,3 +1,4 @@
+mod codex_manager;
 mod commands;
 mod config_files;
 mod detect;
@@ -21,11 +22,19 @@ pub fn run() {
             commands::launch_tool,
             commands::restart_tool,
             commands::install_tool,
+            commands::get_codex_manager_state,
+            commands::install_codex,
+            commands::uninstall_codex,
+            commands::apply_codex_account,
+            commands::reset_codex,
+            commands::reveal_codex_dir,
+            commands::open_codex_terminal,
             commands::start_dsh_web,
             commands::run_diagnostics,
             commands::check_backend,
             commands::probe_route_latency,
             commands::http_request,
+            commands::fetch_available_models,
             commands::pick_work_folder,
             commands::prepare_sample_workspace,
             commands::export_markdown_file,
