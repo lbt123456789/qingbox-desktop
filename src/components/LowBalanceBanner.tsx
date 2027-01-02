@@ -8,13 +8,13 @@ export function LowBalanceBanner() {
 
   return (
     <div className="flex items-center justify-between gap-3 border-b border-amber-500/20 bg-amber-500/10 px-5 py-2.5 md:px-6">
-      <div className="flex min-w-0 items-center gap-2 text-[13px] text-amber-800 dark:text-rose-100">
+      <div className="flex min-w-0 items-center gap-2 text-[13px] text-amber-800 dark:text-amber-100">
         <Wallet size={15} className="shrink-0" />
         <span className="truncate">当前余额仅剩 {formatQuota(user.quota)}，余额用完时 Codex 将暂停响应</span>
       </div>
       <button
         type="button"
-        className="inline-flex h-8 shrink-0 items-center rounded-lg bg-amber-600 px-3 text-[12px] font-medium text-white transition hover:bg-amber-700 dark:bg-rose-500 dark:hover:bg-rose-400"
+        className="inline-flex h-8 shrink-0 items-center rounded-lg bg-amber-600 px-3 text-[12px] font-medium text-white transition hover:bg-amber-700"
         onClick={() => setPage('account')}
       >
         立即支付宝充值

@@ -77,9 +77,9 @@ export function CommandPalette() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 px-4 pt-[12vh]" onMouseDown={() => setCommandOpen(false)}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 px-4 pt-[12vh] dark:bg-black/65" onMouseDown={() => setCommandOpen(false)}>
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-card shadow-pop"
+        className="surface w-full max-w-xl overflow-hidden shadow-pop"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-line px-4">

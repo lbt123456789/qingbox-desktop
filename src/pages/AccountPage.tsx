@@ -299,7 +299,7 @@ export function AccountPage() {
         <DiagnosticsPage embedded />
       ) : (
         <>
-          <section className="border-b border-line pb-5">
+          <section className="surface px-5 py-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <div className="text-[12px] text-muted">当前余额</div>
@@ -334,7 +334,7 @@ export function AccountPage() {
             </div>
           ) : null}
 
-          <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)]">
+          <div className="surface mt-4 grid gap-8 px-5 py-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)]">
             <section>
               <h2 className="text-[14px] font-medium text-ink">选择金额</h2>
               <p className="mt-1 text-[12px] text-muted">支付金额为人民币，到账金额为账户余额。请选择固定档位，或输入自定义金额。</p>
@@ -449,7 +449,7 @@ export function AccountPage() {
             </section>
           </div>
 
-          <section className="mt-8 border-t border-line pt-5">
+          <section className="surface mt-4 px-5 py-4">
             <h2 className="text-[14px] font-medium text-ink">充值说明</h2>
             <ul className="mt-2 space-y-1.5 text-[12px] leading-5 text-muted">
               <li>到账时间：{appConfig.support.creditTime}</li>
@@ -459,7 +459,7 @@ export function AccountPage() {
             </ul>
           </section>
 
-          <section className="mt-8">
+          <section className="mt-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-[14px] font-medium text-ink">订单记录</h2>
               <div className="inline-flex rounded-lg border border-line bg-sidebar p-1">
@@ -485,7 +485,7 @@ export function AccountPage() {
             </div>
 
             {tab === 'orders' ? (
-              <div className="overflow-hidden rounded-lg border border-line">
+              <div className="surface overflow-hidden">
                 {visibleRecharges.length === 0 ? (
                   <div className="px-4 py-10 text-center text-[13px] text-muted">暂无订单记录，完成充值后将显示在这里。</div>
                 ) : (
@@ -514,7 +514,7 @@ export function AccountPage() {
             ) : null}
 
             {tab === 'usage' ? (
-              <div className="overflow-hidden rounded-lg border border-line">
+              <div className="surface overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-3">
                   <h2 className="text-[13px] font-medium text-ink">消费明细</h2>
                   <button type="button" className="btn-ghost" onClick={() => void refreshLogs()}>
@@ -556,7 +556,7 @@ export function AccountPage() {
             ) : null}
 
             {tab === 'apikey' ? (
-              <div className="rounded-lg border border-line p-5">
+              <div className="surface p-5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[13px] font-medium text-ink">API Key</h2>
@@ -597,8 +597,8 @@ export function AccountPage() {
       )}
 
       {confirmOpen && quote != null && payAmount != null && creditAmount != null ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6" onClick={() => !busy && setConfirmOpen(false)}>
-          <div className="w-full max-w-[420px] rounded-2xl border border-line bg-card p-5 shadow-pop" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-backdrop p-6" onClick={() => !busy && setConfirmOpen(false)}>
+          <div className="surface w-full max-w-[420px] p-5 shadow-pop" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[16px] font-semibold text-ink">确认充值信息</h2>
@@ -641,8 +641,8 @@ export function AccountPage() {
       ) : null}
 
       {order ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-[440px] rounded-2xl border border-line bg-card p-5 shadow-pop">
+        <div className="modal-backdrop p-6">
+          <div className="surface w-full max-w-[440px] p-5 shadow-pop">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <AlipayBadge size={36} />

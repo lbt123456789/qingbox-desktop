@@ -10,7 +10,7 @@ export const demoUser: UserProfile = {
   usedQuota: 8750000,
 };
 
-/** 仅在 ?demoLowBalance=1 时使用，方便预览低余额提醒。默认演示余额仍是 ¥128.50。 */
+/** 仅在 ?demoLowBalance=1 时使用，方便预览低余额提醒。默认演示余额仍是 $128.50。 */
 export const demoLowBalanceUser: UserProfile = {
   ...demoUser,
   quota: 1600000,
@@ -86,38 +86,25 @@ export const demoRecharges: RechargeRecord[] = [
 /** 演示预览近 7 天消耗，合计 $4.82，今日 $0.54 */
 export const demoDailyUsageUsd = [0.42, 0.68, 0.55, 0.91, 0.73, 0.99, 0.54];
 
-export const demoLogs: UsageLog[] = [
-  {
-    id: 1,
-    createdAt: Math.floor(Date.now() / 1000) - 3600,
-    modelName: 'gpt-4o',
-    promptTokens: 820,
-    completionTokens: 1460,
-    quota: 185000,
+function demoLogAt(daysAgo: number, amountUsd: number, id: number): UsageLog {
+  const date = new Date();
+  date.setHours(15, 20, 0, 0);
+  date.setDate(date.getDate() - daysAgo);
+  return {
+    id,
+    createdAt: Math.floor(date.getTime() / 1000),
+    modelName: daysAgo === 0 ? 'gpt-4o' : 'deepseek-chat',
+    promptTokens: 360 + id * 70,
+    completionTokens: 640 + id * 80,
+    quota: Math.round(amountUsd * 500000),
     type: 2,
     content: '调用成功',
-  },
-  {
-    id: 2,
-    createdAt: Math.floor(Date.now() / 1000) - 7200,
-    modelName: 'deepseek-chat',
-    promptTokens: 410,
-    completionTokens: 980,
-    quota: 62000,
-    type: 2,
-    content: '调用成功',
-  },
-  {
-    id: 3,
-    createdAt: Math.floor(Date.now() / 1000) - 10800,
-    modelName: 'gpt-4o-mini',
-    promptTokens: 260,
-    completionTokens: 540,
-    quota: 21000,
-    type: 2,
-    content: '调用成功',
-  },
-];
+  };
+}
+
+export const demoLogs: UsageLog[] = demoDailyUsageUsd.map((amountUsd, index) =>
+  demoLogAt(demoDailyUsageUsd.length - 1 - index, amountUsd, index + 1),
+);
 
 export function demoDiagnostics(): DiagnosticItem[] {
   return [

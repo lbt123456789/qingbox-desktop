@@ -17,7 +17,6 @@ import {
   CAPABILITY_PLUGINS,
   PLUGIN_FILTERS,
   isPluginConfigured,
-  pluginToml,
   type CapabilityPlugin,
   type PluginFilter,
 } from '../data/pluginRegistry';
@@ -174,7 +173,7 @@ export function PluginsPanel() {
       <RuntimeHealthBar onStatus={setRuntimes} />
 
       {banner || needsRestart ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas px-4 py-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3">
           <div className="text-[13px] text-ink">{banner ?? '插件变更需要重启 Codex 后生效'}</div>
           <button type="button" className="btn-secondary h-8" onClick={() => void restartCodex()}>
             <RefreshCw size={14} />
@@ -198,8 +197,8 @@ export function PluginsPanel() {
         ))}
       </div>
 
-      <div className="grid gap-3">
-        {visible.map((plugin) => {
+      <div className="surface overflow-hidden">
+        {visible.map((plugin, index) => {
           const Icon = ICONS[plugin.id as keyof typeof ICONS] ?? Globe;
           const enabled = enabledPluginIds.includes(plugin.id);
           const configured = isPluginConfigured(plugin, envMap[plugin.id] ?? {});
@@ -208,9 +207,9 @@ export function PluginsPanel() {
           const blocked = Boolean(missing);
           const needsConfig = !configured;
           return (
-            <article key={plugin.id} className="rounded-xl border border-line bg-card p-4">
+            <article key={plugin.id} className={`px-4 py-4 ${index < visible.length - 1 ? 'border-b border-line' : ''}`}>
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-ink">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-canvas text-ink">
                   <Icon size={18} strokeWidth={1.8} />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -274,7 +273,7 @@ export function PluginsPanel() {
                     </div>
                   ) : null}
                   {needsConfig && !missing ? (
-                    <div className="mt-3 rounded-lg border border-line bg-canvas px-3 py-2 text-[12px] leading-5 text-muted">
+                    <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[12px] leading-5 text-ink">
                       开启前需要先完成该插件的必要配置。
                     </div>
                   ) : null}
@@ -336,8 +335,8 @@ function PluginDetail({
   const [draft, setDraft] = useState(env);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4 py-6">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+    <div className="modal-backdrop z-40">
+      <div className="surface flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden">
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
             <div className="text-[12px] text-muted">{plugin.category}</div>
@@ -348,8 +347,7 @@ function PluginDetail({
           </button>
         </div>
         <div className="space-y-4 overflow-auto px-5 py-5">
-          <p className="text-[13px] leading-6 text-muted">{plugin.summary}</p>
-          <div className="text-[13px] leading-6 text-ink">用途：{plugin.purpose}</div>
+          <p className="text-[13px] leading-6 text-muted">{plugin.purpose}</p>
           <div className="text-[13px] leading-6 text-ink">所需环境：{plugin.environment}</div>
           <div>
             <div className="text-[12px] font-medium text-ink">权限</div>
@@ -364,7 +362,7 @@ function PluginDetail({
           {plugin.envFields?.length ? (
             <div className="space-y-3">
               {plugin.envFields.map((field) => (
-                <label key={field.key} className="block text-[12px] text-muted">
+                <label key={field.key} className="block text-[12px] font-medium text-ink">
                   {field.label}
                   <input
                     className="input mt-1.5"
@@ -375,15 +373,11 @@ function PluginDetail({
                   />
                 </label>
               ))}
-              <button type="button" className="btn-secondary" onClick={() => onSave(draft)}>
+              <button type="button" className="btn-primary" onClick={() => onSave(draft)}>
                 保存参数
               </button>
             </div>
           ) : null}
-          <div>
-            <div className="mb-2 text-[12px] font-medium text-ink">将写入本机 Codex 配置</div>
-            <pre className="overflow-auto rounded-xl bg-canvas px-3 py-3 text-[12px] leading-6 text-ink">{pluginToml(plugin, draft)}</pre>
-          </div>
         </div>
       </div>
     </div>

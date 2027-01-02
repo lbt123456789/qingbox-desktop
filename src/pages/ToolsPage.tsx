@@ -114,10 +114,11 @@ export function ToolsPage() {
         <PluginsPanel />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <ToolCard
-              icon={<CodexBadge />}
+              icon={<CodexBadge size={36} />}
               title="Codex"
+              primary
               desc="官方 CLI 与桌面版。连接后会写入本机配置，并保留原文件备份。"
               status={tools?.codexConfigured ? 'green' : codexInstalled ? 'yellow' : 'slate'}
               statusLabel={tools?.codexConfigured ? '可用' : codexInstalled ? '已安装未连接' : '暂不可用'}
@@ -190,7 +191,7 @@ export function ToolsPage() {
             />
 
             <ToolCard
-              icon={<DshBadge />}
+              icon={<DshBadge size={36} />}
               title="DeepSeek Harness"
               desc="官方 Harness 工具，支持桌面版与本地网页界面。"
               status={tools?.dshConfigured ? 'green' : dshInstalled ? 'yellow' : 'slate'}
@@ -269,7 +270,7 @@ export function ToolsPage() {
             />
           </div>
 
-          <div className="mt-3 flex items-center gap-3 px-1 py-2 opacity-70">
+          <div className="surface mt-4 flex items-center gap-3 px-4 py-3 opacity-70">
             <ClaudeBadge size={28} />
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-muted">Claude Code</div>
@@ -278,7 +279,7 @@ export function ToolsPage() {
             <StatusBadge status="slate" label="暂不可用" />
           </div>
 
-          <details className="mt-4 rounded-xl border border-line bg-card px-4 py-3">
+          <details className="surface mt-4 px-4 py-3">
             <summary className="cursor-pointer text-[13px] font-medium text-ink">高级设置</summary>
             <p className="mt-2 text-[12px] leading-5 text-muted">
               这里可以切换工具使用的账户服务地址，并检查当前地址是否可用。日常使用保持默认即可。
@@ -401,6 +402,7 @@ function ToolCard({
   meta,
   primaryLabel,
   busy,
+  primary = false,
   onPrimary,
   onConfigure,
   onRestart,
@@ -414,15 +416,16 @@ function ToolCard({
   meta: string;
   primaryLabel: string;
   busy: boolean;
+  primary?: boolean;
   onPrimary: () => void;
   onConfigure: () => void;
   onRestart: () => void;
   downloadUrl: string;
 }) {
   return (
-    <article className="rounded-xl border border-line bg-card p-4">
+    <article className={`surface p-4 ${status === 'slate' ? 'opacity-75' : ''}`}>
       <div className="flex items-start gap-3">
-        {icon}
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canvas">{icon}</div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
@@ -433,7 +436,7 @@ function ToolCard({
       </div>
       <div className="mt-3 text-[12px] text-muted">{meta}</div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-secondary" disabled={busy} onClick={onPrimary}>
+        <button type="button" className={primary ? 'btn-primary' : 'btn-secondary'} disabled={busy} onClick={onPrimary}>
           {primaryLabel}
         </button>
         <button type="button" className="btn-secondary" disabled={busy} onClick={onConfigure}>

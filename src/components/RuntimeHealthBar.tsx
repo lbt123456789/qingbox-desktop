@@ -57,7 +57,7 @@ export function RuntimeHealthBar({
   }
 
   return (
-    <div ref={rootRef} className="relative mb-4 rounded-2xl border border-line bg-card px-4 py-3 shadow-card">
+    <div ref={rootRef} className="surface relative mb-4 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-1 text-[12px] font-medium text-ink">运行环境体检</div>
         {groups.map((group) => (

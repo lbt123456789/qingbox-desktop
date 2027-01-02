@@ -1,16 +1,10 @@
 import { useMemo, useState } from 'react';
-import {
-  Copy,
-  Globe,
-  HardDrive,
-  ShieldAlert,
-  Wallet,
-  Wrench,
-} from 'lucide-react';
+import { Copy, Globe, HardDrive, ShieldAlert, Wallet, Wrench } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
-import { StatusDot } from '../components/StatusDot';
+import { StatusBadge } from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 import { demoDiagnostics } from '../lib/demo';
+import { toFriendlyError } from '../lib/errors';
 import { isTauriRuntime, runDiagnosticsNative } from '../lib/tauri';
 import type { DiagnosticItem } from '../types';
 
@@ -74,7 +68,7 @@ export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
         setItems(await runDiagnosticsNative(user?.quota ?? null));
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '体检失败', 'error');
+      showToast(toFriendlyError(error, '体检没有完成，请稍后重试。').message, 'error');
     } finally {
       setRunning(false);
     }
@@ -86,9 +80,9 @@ export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
   }
 
   return (
-    <div>
+    <div className="space-y-4">
       {embedded ? (
-        <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-[16px] font-semibold text-ink">诊断与帮助</h2>
             <p className="mt-1 text-[13px] text-muted">检查本机环境，并查看常见问题与新手指令模板。</p>
@@ -109,7 +103,7 @@ export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
         />
       )}
 
-      <section className="card mb-5 overflow-hidden">
+      <section className="surface overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <h2 className="text-[13px] font-medium text-ink">环境体检</h2>
           <span className="text-[12px] text-muted">{summary}</span>
@@ -117,7 +111,7 @@ export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
         <div className="divide-y divide-line border-t border-line">
           {rows.map((item) => {
             const Icon = ICONS[item.id as keyof typeof ICONS] || ShieldAlert;
-            const tone = !checked ? 'muted' : item.status === 'green' ? 'ok' : item.status === 'yellow' ? 'warn' : 'bad';
+            const status = !checked ? 'slate' : item.status === 'green' ? 'green' : item.status === 'yellow' ? 'yellow' : 'red';
             const label = !checked ? '待检查' : item.status === 'green' ? '正常' : item.status === 'yellow' ? '需关注' : '需处理';
             return (
               <div key={item.id} className="flex items-center gap-3 px-4 py-3">
@@ -126,7 +120,7 @@ export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
                   <div className="text-[13px] text-ink">{item.title}</div>
                   <div className="truncate text-[12px] text-muted">{checked ? item.summary : '点击开始体检后显示结果'}</div>
                 </div>
-                <StatusDot tone={tone} label={label} />
+                <StatusBadge status={status} label={label} />
                 {checked && item.actionLabel ? (
                   <button
                     type="button"
@@ -147,29 +141,38 @@ export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
         </div>
       </section>
 
-      <div className="mb-5 grid grid-cols-3 gap-3">
-        {HELP_CARDS.map((card) => (
-          <div key={card.title} className="rounded-xl border border-line bg-sidebar px-4 py-3">
-            <h3 className="text-[13px] font-medium text-ink">{card.title}</h3>
-            <p className="mt-1.5 text-[12px] leading-5 text-muted">{card.body}</p>
-          </div>
-        ))}
-      </div>
-
-      <h2 className="mb-3 text-[13px] font-medium text-ink">新手第一句指令模板</h2>
-      <div className="grid grid-cols-2 gap-3">
-        {PROMPTS.map((prompt) => (
-          <div key={prompt.title} className="card flex items-start gap-3 p-4">
-            <div className="min-w-0 flex-1">
-              <h3 className="text-[13px] font-medium text-ink">{prompt.title}</h3>
-              <p className="mt-1 text-[12px] leading-5 text-muted">{prompt.text}</p>
+      <section className="surface overflow-hidden">
+        <div className="px-4 py-3">
+          <h2 className="text-[13px] font-medium text-ink">常见问题</h2>
+        </div>
+        <div className="divide-y divide-line border-t border-line">
+          {HELP_CARDS.map((card) => (
+            <div key={card.title} className="px-4 py-3">
+              <h3 className="text-[13px] font-medium text-ink">{card.title}</h3>
+              <p className="mt-1 text-[12px] leading-5 text-muted">{card.body}</p>
             </div>
-            <button type="button" className="icon-btn" onClick={() => void copyText(prompt.text)} title="复制">
-              <Copy size={15} />
-            </button>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="surface overflow-hidden">
+        <div className="px-4 py-3">
+          <h2 className="text-[13px] font-medium text-ink">新手第一句指令模板</h2>
+        </div>
+        <div className="divide-y divide-line border-t border-line">
+          {PROMPTS.map((prompt) => (
+            <div key={prompt.title} className="flex items-start gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[13px] font-medium text-ink">{prompt.title}</h3>
+                <p className="mt-1 text-[12px] leading-5 text-muted">{prompt.text}</p>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => void copyText(prompt.text)} title="复制">
+                <Copy size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

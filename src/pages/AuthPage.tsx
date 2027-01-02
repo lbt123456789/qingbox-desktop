@@ -87,16 +87,15 @@ export function AuthPage() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-canvas px-6">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.08),transparent_52%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.10),transparent_50%)]" />
       <button type="button" className="icon-btn absolute right-5 top-5" onClick={toggleTheme} title="切换外观">
         {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
       </button>
 
-      <div className="relative w-[380px] rounded-2xl border border-line bg-card p-7 shadow-pop">
+      <div className="surface w-[400px] p-7">
         <div className="mb-6 flex flex-col items-center text-center">
-          <Logo size={56} />
-          <div className="mt-3 text-[18px] font-semibold tracking-tight text-ink">{appConfig.appName}</div>
-          <div className="mt-1 text-[12px] text-muted">官方工具安装与账号服务</div>
+          <Logo size={52} />
+          <div className="mt-3 text-[20px] font-semibold tracking-tight text-ink">{appConfig.appName}</div>
+          <div className="mt-1 text-[13px] text-muted">登录后即可连接官方工具并管理账户</div>
         </div>
 
         <div className="mb-5 grid grid-cols-2 rounded-lg bg-sidebar p-1">
@@ -116,13 +115,13 @@ export function AuthPage() {
           </button>
         </div>
 
-        <form className="space-y-3" noValidate onSubmit={(event) => void onSubmit(event)}>
-          <label className="block text-[12px] text-muted">
+        <form className="space-y-3.5" noValidate onSubmit={(event) => void onSubmit(event)}>
+          <label className="block text-[12px] font-medium text-ink">
             用户名
             <input className="input mt-1.5" value={username} onChange={(e) => setUsername(e.target.value)} required />
           </label>
           {mode === 'register' ? (
-            <label className="block text-[12px] text-muted">
+            <label className="block text-[12px] font-medium text-ink">
               邮箱
               <input
                 className="input mt-1.5"
@@ -164,7 +163,7 @@ export function AuthPage() {
               </button>
             </div>
           ) : null}
-          <label className="block text-[12px] text-muted">
+          <label className="block text-[12px] font-medium text-ink">
             密码
             <input
               className="input mt-1.5"
@@ -175,18 +174,21 @@ export function AuthPage() {
             />
           </label>
           {mode === 'register' && !emailVerificationRequired ? (
-            <p className="text-[12px] leading-5 text-muted">请填写真实邮箱方便管理；当前免验证码可直接注册</p>
+            <p className="text-[12px] leading-5 text-muted">请填写真实邮箱，方便管理账户。当前可直接注册。</p>
           ) : null}
 
-          <button type="submit" className="btn-primary mt-1 w-full" disabled={busy}>
+          <button type="submit" className="btn-primary mt-1 h-10 w-full" disabled={busy}>
             {busy ? '请稍候…' : mode === 'login' ? '登录' : '创建账号'}
             <ArrowRight size={15} />
           </button>
         </form>
 
         {serverOpen ? (
-          <div className="mt-4 space-y-2 rounded-lg border border-line bg-sidebar p-3">
-            <input className="input" value={draftUrl} onChange={(e) => setDraftUrl(e.target.value)} />
+          <div className="mt-4 space-y-2 rounded-xl border border-line bg-canvas p-3">
+            <label className="block text-[12px] font-medium text-ink">
+              账户服务地址
+              <input className="input mt-1.5" value={draftUrl} onChange={(e) => setDraftUrl(e.target.value)} />
+            </label>
             <button
               type="button"
               className="btn-secondary w-full"
