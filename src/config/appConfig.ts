@@ -34,6 +34,7 @@ export const appConfig = {
   /** New API 额度换算：默认 500000 额度 = 1 美元，可按实际站点调整 */
   quotaPerUnit: 500000,
   quotaUnitLabel: '美元',
+  currencyCode: 'USD',
 
   /** 余额低于该金额（元）时，显示低余额提醒并引导支付宝充值 */
   lowBalanceThreshold: 5,
@@ -49,10 +50,18 @@ export const appConfig = {
     wechat: '邮件联系后提供',
     email: 'support@qydw.men',
     rechargeGuide: '选择充值金额后，使用支付宝完成付款。支付成功后余额会自动刷新。',
+    creditTime: '支付成功后，余额通常会立即到账。如遇延迟，请先刷新订单状态。',
+    refundPolicy: '充值到账后，已消耗的额度无法退回。未使用余额如需退款，请联系客服并提供订单号。',
+    delayedPayment: '如果支付失败或长时间未到账，请先刷新订单状态。仍未到账时，请联系客服并提供订单号。',
   },
 
-  /** 充值金额选项，单位为美元，可按实际售卖方案修改 */
+  /** 充值金额选项，单位与 currencyCode 一致，可按实际售卖方案修改 */
   rechargeAmounts: [10, 20, 50, 100, 220, 500, 1000],
+  rechargeCustomMin: 1,
+  rechargeCustomMax: 5000,
+  /** 仅当后台实际配置了赠送或手续费时填写；为 0 时界面不展示对应项 */
+  rechargeBonusAmount: 0,
+  rechargeFeeAmount: 0,
 
   /** 当前仅开放支付宝 */
   paymentMethods: [

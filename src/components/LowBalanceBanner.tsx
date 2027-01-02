@@ -1,6 +1,6 @@
 import { Wallet } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { formatCny, isLowBalance } from '../lib/format';
+import { formatQuota, isLowBalance } from '../lib/format';
 
 export function LowBalanceBanner() {
   const { user, setPage } = useApp();
@@ -10,7 +10,7 @@ export function LowBalanceBanner() {
     <div className="flex items-center justify-between gap-3 border-b border-amber-500/20 bg-amber-500/10 px-5 py-2.5 md:px-6">
       <div className="flex min-w-0 items-center gap-2 text-[13px] text-amber-800 dark:text-rose-100">
         <Wallet size={15} className="shrink-0" />
-        <span className="truncate">当前余额仅剩 {formatCny(user.quota)}，余额用完时 Codex 将暂停响应</span>
+        <span className="truncate">当前余额仅剩 {formatQuota(user.quota)}，余额用完时 Codex 将暂停响应</span>
       </div>
       <button
         type="button"

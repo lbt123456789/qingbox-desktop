@@ -234,14 +234,15 @@ export async function fetchTopUps(session: AuthSession): Promise<RechargeRecord[
         } else if (Number.isFinite(amount) && amount > 0) {
           amountUsd = amount / appConfig.quotaPerUnit;
         }
-        const statusRaw = readString(row.status) || String(row.status ?? '');
+        const statusRaw = (readString(row.status) || String(row.status ?? '')).toLowerCase();
         return {
           id: Number(row.id) || index + 1,
           createdAt: Number(row.create_time) || Number(row.created_at) || Number(row.complete_time) || 0,
           typeLabel: '充值',
           method: readString(row.payment_method, '支付宝') || '支付宝',
           amountUsd,
-          status: statusRaw === 'pending' || statusRaw === '待支付' ? 'pending' : 'credited',
+          orderId: readString(row.trade_no) || readString(row.order_id) || undefined,
+          status: mapPaymentStatus(statusRaw),
         };
       });
     }
@@ -265,6 +266,14 @@ export async function fetchTopUps(session: AuthSession): Promise<RechargeRecord[
       status: 'credited' as const,
     };
   });
+}
+
+function mapPaymentStatus(statusRaw: string): 'paying' | 'credited' | 'failed' | 'pending' | 'canceled' {
+  if (['pending', '待支付', '待确认', 'confirming'].includes(statusRaw)) return 'pending';
+  if (['paying', '支付中', 'processing'].includes(statusRaw)) return 'paying';
+  if (['failed', '失败', 'fail'].includes(statusRaw)) return 'failed';
+  if (['canceled', 'cancelled', '已取消', 'cancel'].includes(statusRaw)) return 'canceled';
+  return 'credited';
 }
 
 export function resolveAlipayGateway(session: AuthSession): string {

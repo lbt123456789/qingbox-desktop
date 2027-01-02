@@ -63,6 +63,8 @@ interface AppContextValue {
   todayUsage: number;
   backendOnline: boolean;
   authIssue: string | null;
+  balanceError: string | null;
+  paymentAvailable: boolean;
   announcementVisible: boolean;
   toast: ToastState | null;
   serverUrl: string;
@@ -100,6 +102,7 @@ interface AppContextValue {
   syncKey: () => Promise<string>;
   createAlipayOrder: (amountUsd: number) => Promise<AlipayOrder>;
   completeAlipayOrder: (order: AlipayOrder) => Promise<void>;
+  updateAlipayOrderStatus: (order: AlipayOrder, status: AlipayOrder['status']) => void;
   markToolConfigured: (tool: 'codex' | 'dsh') => void;
 }
 
@@ -116,6 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [focusPluginId, setFocusPluginId] = useState<string | null>(null);
   const [authIssue, setAuthIssue] = useState<string | null>(null);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [enabledPluginIds, setEnabledPluginIds] = useState<string[]>([]);
   const [tools, setTools] = useState<ToolDetection | null>(null);
   const [logs, setLogs] = useState<UsageLog[]>([]);
@@ -273,10 +277,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshAccount = useCallback(async () => {
     if (!session) return;
     if (session.mode === 'demo') {
-      setUser(resolveDemoUser());
       setApiKey((current) => current || demoApiKey);
       setBackendOnline(false);
       setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
+      setUser(resolveDemoUser());
+      if (isPreview('balanceerror')) {
+        setBalanceError('余额加载失败，当前无法确认账户余额，暂不可充值。');
+        return;
+      }
+      setBalanceError(null);
       return;
     }
     try {
@@ -284,10 +293,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUser(profile);
       setBackendOnline(true);
       setAuthIssue(null);
+      setBalanceError(null);
     } catch (error) {
       setBackendOnline(false);
       const friendly = toFriendlyError(error, '同步账号信息失败，请稍后重试。');
-      if (friendly.kind === 'auth') setAuthIssue(friendly.message);
+      if (friendly.kind === 'auth') {
+        setAuthIssue(friendly.message);
+      } else {
+        setBalanceError('余额加载失败，当前无法确认账户余额，暂不可充值。');
+      }
       showToast(friendly.message, 'error');
     }
   }, [session, showToast]);
@@ -316,6 +330,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTodayUsage(isPreview('nodata') ? 0 : 268000);
     setBackendOnline(false);
     setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
+    setBalanceError(isPreview('balanceerror') ? '余额加载失败，当前无法确认账户余额，暂不可充值。' : null);
     setPage('dashboard');
     setToolsSection('connect');
     setAccountSection('usage');
@@ -335,6 +350,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUser(result.user);
       setBackendOnline(true);
       setAuthIssue(null);
+      setBalanceError(null);
       setPage('dashboard');
       showToast('登录成功', 'success');
     },
@@ -366,6 +382,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUser(result.user);
         setBackendOnline(true);
         setAuthIssue(null);
+        setBalanceError(null);
         setPage('dashboard');
         showToast('注册成功', 'success');
       } catch {
@@ -396,6 +413,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToolsSection('connect');
     setAccountSection('usage');
     setAuthIssue(null);
+    setBalanceError(null);
     setCommandOpen(false);
   }, []);
 
@@ -416,10 +434,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return token.key;
   }, [session]);
 
+  const paymentAvailable = Boolean(session) && (session?.mode === 'demo' || backendOnline);
+
   const createAlipayOrder = useCallback(
     async (amountUsd: number) => {
       if (!session) throw new Error('请先登录');
-      const simulated = session.mode === 'demo' || !api.resolveAlipayGateway(session);
+      if (authIssue) throw new Error('登录状态已失效，请重新连接账户后再试。');
+      if (balanceError || !user) throw new Error('余额加载失败，当前无法确认账户余额，暂不可充值。');
+      if (session.mode !== 'demo' && !backendOnline) {
+        throw new Error('支付暂不可用，请稍后再试或联系客服。');
+      }
+      const simulated = session.mode === 'demo';
       let orderId = `ALI${Date.now()}`;
       let payUrl: string | undefined;
       if (!simulated) {
@@ -435,7 +460,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           typeLabel: '充值',
           method: '支付宝',
           amountUsd,
-          status: 'pending',
+          status: 'paying',
+          orderId,
         },
         ...current,
       ]);
@@ -445,10 +471,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         amountUsd,
         payUrl,
         simulated,
-        status: 'pending' as const,
+        status: 'paying' as const,
       };
     },
-    [session],
+    [authIssue, backendOnline, balanceError, session, user],
   );
 
   const completeAlipayOrder = useCallback(
@@ -471,6 +497,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [session],
   );
 
+  const updateAlipayOrderStatus = useCallback((order: AlipayOrder, status: AlipayOrder['status']) => {
+    setRecharges((current) =>
+      current.map((record) => (record.id === order.recordId ? { ...record, status } : record)),
+    );
+  }, []);
+
   const markToolConfigured = useCallback((tool: 'codex' | 'dsh') => {
     setTools((current) => {
       if (!current) return current;
@@ -492,6 +524,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setRecharges(demoRecharges);
         setTodayUsage(isPreview('nodata') ? 0 : 268000);
         setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
+        setBalanceError(isPreview('balanceerror') ? '余额加载失败，当前无法确认账户余额，暂不可充值。' : null);
       }
     }
     setReady(true);
@@ -557,6 +590,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       todayUsage,
       backendOnline,
       authIssue,
+      balanceError,
+      paymentAvailable,
       announcementVisible,
       toast,
       serverUrl,
@@ -592,6 +627,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       syncKey,
       createAlipayOrder,
       completeAlipayOrder,
+      updateAlipayOrderStatus,
       markToolConfigured,
     }),
     [
@@ -600,6 +636,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       apiKey,
       authIssue,
       backendOnline,
+      balanceError,
+      paymentAvailable,
       enterDemo,
       login,
       logout,
@@ -616,6 +654,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ready,
       completeAlipayOrder,
       createAlipayOrder,
+      updateAlipayOrderStatus,
       refreshAccount,
       refreshLogs,
       refreshRecharges,

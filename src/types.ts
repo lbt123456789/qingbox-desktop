@@ -29,13 +29,16 @@ export interface ApiTokenInfo {
   status: number;
 }
 
+export type PaymentStatus = 'paying' | 'credited' | 'failed' | 'pending' | 'canceled';
+
 export interface RechargeRecord {
   id: number;
   createdAt: number;
   typeLabel: string;
   method: string;
   amountUsd: number;
-  status: 'credited' | 'pending';
+  status: PaymentStatus;
+  orderId?: string;
 }
 
 export interface AlipayOrder {
@@ -44,7 +47,7 @@ export interface AlipayOrder {
   amountUsd: number;
   payUrl?: string;
   simulated: boolean;
-  status: 'pending' | 'credited';
+  status: PaymentStatus;
 }
 
 export interface UsageLog {

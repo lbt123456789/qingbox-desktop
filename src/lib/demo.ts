@@ -61,6 +61,7 @@ export const demoRecharges: RechargeRecord[] = [
     method: '支付宝',
     amountUsd: 50,
     status: 'credited',
+    orderId: 'ALI-DEMO-50',
   },
   {
     id: 2,
@@ -69,6 +70,7 @@ export const demoRecharges: RechargeRecord[] = [
     method: '支付宝',
     amountUsd: 20,
     status: 'credited',
+    orderId: 'ALI-DEMO-20',
   },
   {
     id: 3,
@@ -77,6 +79,7 @@ export const demoRecharges: RechargeRecord[] = [
     method: '支付宝',
     amountUsd: 10,
     status: 'pending',
+    orderId: 'ALI-DEMO-10',
   },
 ];
 
