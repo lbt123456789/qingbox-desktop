@@ -3,6 +3,7 @@ import { Activity, Download, RefreshCw, Settings2 } from 'lucide-react';
 import { appConfig } from '../config/appConfig';
 import { PageHeader } from '../components/PageHeader';
 import { StatusBadge } from '../components/StatusBadge';
+import { accountSourceLabel } from '../components/CodexManagerModal';
 import { ClaudeBadge, CodexBadge, DshBadge } from '../components/ToolIcons';
 import { useApp } from '../context/AppContext';
 import { toFriendlyError } from '../lib/errors';
@@ -35,8 +36,10 @@ export function ToolsPage() {
     saveRouteUrl,
     toolsSection,
     setToolsSection,
+    openCodexManager,
   } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
   const activeRoute = routes.find((route) => route.id === activeRouteId) ?? routes[0];
   const endpoint = activeRoute?.url || serverUrl;
 
@@ -61,8 +64,18 @@ export function ToolsPage() {
   }
 
   const demo = !isTauriRuntime() || session?.mode === 'demo';
-  const codexInstalled = Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled);
+  const codexInstalled = Boolean(tools?.codexCliInstalled);
   const dshInstalled = Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled);
+
+  async function redetectTools() {
+    setDetecting(true);
+    try {
+      await refreshTools();
+      showToast('已重新检测工具状态', 'success');
+    } finally {
+      setDetecting(false);
+    }
+  }
 
   async function applyActiveRoute(tool: 'codex' | 'dsh') {
     const key = await ensureKey();
@@ -85,12 +98,11 @@ export function ToolsPage() {
             <button
               type="button"
               className="btn-secondary"
-              onClick={() =>
-                void refreshTools().then(() => showToast('已重新检测工具状态', 'success'))
-              }
+              disabled={detecting}
+              onClick={() => void redetectTools()}
             >
-              <RefreshCw size={14} />
-              重新检测
+              <RefreshCw size={14} className={detecting ? 'animate-spin' : ''} />
+              {detecting ? '检测中…' : '重新检测'}
             </button>
           ) : null
         }
@@ -130,7 +142,7 @@ export function ToolsPage() {
               statusLabel={tools?.codexConfigured ? '可用' : codexInstalled ? '已安装未连接' : '暂不可用'}
               meta={`${tools?.codexCliInstalled ? tools.codexCliVersion || 'CLI 已安装' : 'CLI 未检测到'} · ${
                 tools?.codexDesktopInstalled ? '桌面版已安装' : '桌面版未检测到'
-              }`}
+              } · ${accountSourceLabel(tools?.codexAccountSource)}`}
               primaryLabel={tools?.codexConfigured ? '打开 Codex' : codexInstalled ? '连接 Codex' : '安装 Codex'}
               busy={busy !== null}
               onPrimary={() =>
@@ -158,30 +170,13 @@ export function ToolsPage() {
                     await refreshTools();
                     return;
                   }
-                  if (demo) {
-                    await openExternal(appConfig.tools.codex.desktopDownloadUrl);
-                    previewOnly('安装 Codex');
-                    return;
-                  }
-                  const result = await installToolNative('codex-cli');
-                  showToast(result.message, 'success');
-                  await refreshTools();
+                  openCodexManager();
                 })
               }
-              onConfigure={() =>
-                void withBusy('codex-setup', async () => {
-                  const key = await ensureKey();
-                  if (demo) {
-                    markToolConfigured('codex');
-                    showToast('演示预览已模拟完成 Codex 连接', 'success');
-                    return;
-                  }
-                  const result = await writeCodexConfigNative(endpoint, key, appConfig.tools.defaultModel);
-                  markToolConfigured('codex');
-                  showToast(result.message, 'success');
-                  await refreshTools();
-                })
-              }
+              onConfigure={() => openCodexManager()}
+              onManage={() => openCodexManager()}
+              onRedetect={() => void redetectTools()}
+              detecting={detecting}
               onRestart={() =>
                 void withBusy('codex-restart', async () => {
                   if (demo) {
@@ -415,6 +410,9 @@ function ToolCard({
   onPrimary,
   onConfigure,
   onRestart,
+  onManage,
+  onRedetect,
+  detecting = false,
   downloadUrl,
 }: {
   icon: ReactNode;
@@ -429,6 +427,9 @@ function ToolCard({
   onPrimary: () => void;
   onConfigure: () => void;
   onRestart: () => void;
+  onManage?: () => void;
+  onRedetect?: () => void;
+  detecting?: boolean;
   downloadUrl: string;
 }) {
   return (
@@ -448,10 +449,16 @@ function ToolCard({
         <button type="button" className={primary ? 'btn-primary' : 'btn-secondary'} disabled={busy} onClick={onPrimary}>
           {primaryLabel}
         </button>
-        <button type="button" className="btn-secondary" disabled={busy} onClick={onConfigure}>
+        <button type="button" className="btn-secondary" disabled={busy} onClick={onManage ?? onConfigure}>
           <Settings2 size={14} />
-          连接管理
+          {onManage ? '管理' : '连接管理'}
         </button>
+        {onRedetect ? (
+          <button type="button" className="btn-secondary" disabled={busy || detecting} onClick={onRedetect}>
+            <RefreshCw size={14} className={detecting ? 'animate-spin' : ''} />
+            {detecting ? '检测中…' : '重新检测'}
+          </button>
+        ) : null}
         <button type="button" className="btn-secondary" disabled={busy} onClick={onRestart}>
           <RefreshCw size={14} />
           重启

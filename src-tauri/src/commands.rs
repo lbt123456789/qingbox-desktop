@@ -1,3 +1,4 @@
+use crate::codex_manager::{self, CodexManagerState};
 use crate::config_files::{self, WriteResult};
 use crate::detect::{self, ToolDetection};
 use crate::diagnostics::{self, DiagnosticItem};
@@ -39,8 +40,52 @@ pub fn restart_tool(tool: String) -> Result<ActionResult, String> {
 }
 
 #[tauri::command]
-pub fn install_tool(tool: String) -> Result<ActionResult, String> {
+pub fn install_tool(app: tauri::AppHandle, tool: String) -> Result<ActionResult, String> {
+    if tool == "codex-cli" {
+        return codex_manager::install_with_app(&app, false);
+    }
     launch::install(&tool)
+}
+
+#[tauri::command]
+pub fn get_codex_manager_state() -> Result<CodexManagerState, String> {
+    codex_manager::get_state()
+}
+
+#[tauri::command]
+pub fn install_codex(app: tauri::AppHandle, reinstall: bool) -> Result<ActionResult, String> {
+    codex_manager::install_with_app(&app, reinstall)
+}
+
+#[tauri::command]
+pub fn uninstall_codex() -> Result<ActionResult, String> {
+    codex_manager::uninstall()
+}
+
+#[tauri::command]
+pub fn apply_codex_account(
+    source: String,
+    endpoint: String,
+    api_key: String,
+    custom_base_url: String,
+    model: String,
+) -> Result<WriteResult, String> {
+    codex_manager::apply_account(source, endpoint, api_key, custom_base_url, model)
+}
+
+#[tauri::command]
+pub fn reset_codex(clear_plugins: bool) -> Result<WriteResult, String> {
+    codex_manager::reset(clear_plugins)
+}
+
+#[tauri::command]
+pub fn reveal_codex_dir() -> Result<ActionResult, String> {
+    codex_manager::reveal_dir()
+}
+
+#[tauri::command]
+pub fn open_codex_terminal() -> Result<ActionResult, String> {
+    codex_manager::open_terminal()
 }
 
 #[tauri::command]

@@ -92,8 +92,11 @@ interface AppContextValue {
     username: string;
     password: string;
     email: string;
-    verificationCode?: string;
-  }) => Promise<void>;
+    verificationCode: string;
+  }) => Promise<{ loggedIn: boolean }>;
+  codexManagerOpen: boolean;
+  openCodexManager: () => void;
+  closeCodexManager: () => void;
   sendCode: (email: string) => Promise<void>;
   logout: () => void;
   refreshAccount: () => Promise<void>;
@@ -131,6 +134,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     appConfig.announcement.enabled && !isAnnouncementDismissed(),
   );
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [codexManagerOpen, setCodexManagerOpen] = useState(false);
   const [routes, setRoutes] = useState<ServiceRoute[]>(() => resolveRoutes());
   const [activeRouteId, setActiveRouteId] = useState(() => {
     const stored = loadActiveRoute(appConfig.routes[0].id);
@@ -144,6 +148,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const tauriAvailable = isTauriRuntime();
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
+  const openCodexManager = useCallback(() => {
+    setCodexManagerOpen(true);
+  }, []);
+
+  const closeCodexManager = useCallback(() => {
+    setCodexManagerOpen(false);
+  }, []);
 
   const openPlugin = useCallback((pluginId: string) => {
     setPage('tools');
@@ -175,7 +187,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToast({ id, message, tone });
     window.setTimeout(() => {
       setToast((current) => (current?.id === id ? null : current));
-    }, 2800);
+    }, 4200);
   }, []);
 
   const persistRoutes = useCallback((nextRoutes: ServiceRoute[], nextActiveId: string) => {
@@ -371,13 +383,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       username: string;
       password: string;
       email: string;
-      verificationCode?: string;
+      verificationCode: string;
     }) => {
       await api.register(serverUrl, {
         username: payload.username,
         password: payload.password,
         email: payload.email.trim(),
-        verification_code: payload.verificationCode,
+        verification_code: payload.verificationCode.trim(),
       });
       try {
         const result = await api.login(serverUrl, payload.username, payload.password);
@@ -394,8 +406,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setBalanceError(null);
         setPage('dashboard');
         showToast('注册成功', 'success');
+        return { loggedIn: true };
       } catch {
         showToast('注册成功，请登录', 'success');
+        return { loggedIn: false };
       }
     },
     [persistSession, serverUrl, showToast],
@@ -424,6 +438,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAuthIssue(null);
     setBalanceError(null);
     setCommandOpen(false);
+    setCodexManagerOpen(false);
   }, []);
 
   const reconnectAccount = useCallback(() => {
@@ -626,6 +641,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dismissAnnouncement();
         setAnnouncementVisible(false);
       },
+      codexManagerOpen,
+      openCodexManager,
+      closeCodexManager,
       enterDemo,
       login,
       register,
@@ -654,9 +672,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       logout,
       markToolConfigured,
       clearFocus,
+      closeCodexManager,
       commandOpen,
+      codexManagerOpen,
       enabledPluginIds,
       focusPluginId,
+      openCodexManager,
       openHelp,
       openPlugin,
       page,

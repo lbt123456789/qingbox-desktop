@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
   ActionResult,
+  CodexManagerState,
   DiagnosticItem,
   ToolDetection,
   WriteResult,
@@ -47,6 +48,54 @@ export async function restartToolNative(tool: string): Promise<ActionResult> {
 
 export async function installToolNative(tool: string): Promise<ActionResult> {
   return invokeCommand<ActionResult>('install_tool', { tool });
+}
+
+export async function getCodexManagerStateNative(): Promise<CodexManagerState> {
+  return invokeCommand<CodexManagerState>('get_codex_manager_state');
+}
+
+export async function installCodexNative(reinstall = false): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('install_codex', { reinstall });
+}
+
+export async function listenCodexInstallProgress(
+  onProgress: (progress: { step: number; total: number; message: string }) => void,
+): Promise<() => void> {
+  if (!isTauriRuntime()) {
+    return () => undefined;
+  }
+  const { listen } = await import('@tauri-apps/api/event');
+  const unlisten = await listen<{ step: number; total: number; message: string }>(
+    'codex-install-progress',
+    (event) => onProgress(event.payload),
+  );
+  return unlisten;
+}
+
+export async function uninstallCodexNative(): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('uninstall_codex');
+}
+
+export async function applyCodexAccountNative(payload: {
+  source: string;
+  endpoint: string;
+  apiKey: string;
+  customBaseUrl: string;
+  model: string;
+}): Promise<WriteResult> {
+  return invokeCommand<WriteResult>('apply_codex_account', payload);
+}
+
+export async function resetCodexNative(clearPlugins: boolean): Promise<WriteResult> {
+  return invokeCommand<WriteResult>('reset_codex', { clearPlugins });
+}
+
+export async function revealCodexDirNative(): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('reveal_codex_dir');
+}
+
+export async function openCodexTerminalNative(): Promise<ActionResult> {
+  return invokeCommand<ActionResult>('open_codex_terminal');
 }
 
 export async function startDshWebNative(): Promise<ActionResult> {

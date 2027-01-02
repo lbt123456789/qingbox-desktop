@@ -75,6 +75,9 @@ export interface ToolDetection {
   codexDesktopInstalled: boolean;
   codexDesktopPath: string | null;
   codexConfigured: boolean;
+  codexAccountSource: 'lumi' | 'official' | 'custom' | null;
+  codexModel: string | null;
+  codexConfigDir: string | null;
   dshInstalled: boolean;
   dshPath: string | null;
   dshDesktopInstalled: boolean;
@@ -92,6 +95,23 @@ export interface WriteResult {
 export interface ActionResult {
   ok: boolean;
   message: string;
+}
+
+export type CodexAccountSource = 'lumi' | 'official' | 'custom';
+
+export interface CodexManagerState {
+  installed: boolean;
+  version: string | null;
+  binaryPath: string | null;
+  desktopInstalled: boolean;
+  desktopPath: string | null;
+  configDir: string;
+  configPath: string;
+  accountSource: CodexAccountSource | null;
+  model: string | null;
+  customBaseUrl: string | null;
+  npmAvailable: boolean;
+  nodeAvailable: boolean;
 }
 
 export interface DiagnosticItem {

@@ -1,3 +1,4 @@
+import { CodexManagerModal } from './components/CodexManagerModal';
 import { CommandPalette } from './components/CommandPalette';
 import { LowBalanceBanner } from './components/LowBalanceBanner';
 import { Sidebar } from './components/Sidebar';
@@ -10,7 +11,7 @@ import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { ToolsPage } from './pages/ToolsPage';
 
 export default function App() {
-  const { ready, session, page } = useApp();
+  const { ready, session, page, codexManagerOpen } = useApp();
 
   if (!ready) {
     return <div className="flex min-h-screen items-center justify-center bg-canvas text-[13px] text-muted">正在启动 Lumi…</div>;
@@ -38,6 +39,7 @@ export default function App() {
         </main>
       </div>
       <CommandPalette />
+      {codexManagerOpen ? <CodexManagerModal /> : null}
       <Toast />
     </div>
   );

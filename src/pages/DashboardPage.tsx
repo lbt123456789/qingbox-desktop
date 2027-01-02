@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { StatusBadge } from '../components/StatusBadge';
 import { CodexBadge, DshBadge } from '../components/ToolIcons';
+import { accountSourceLabel } from '../components/CodexManagerModal';
 import { useApp } from '../context/AppContext';
 import { toFriendlyError } from '../lib/errors';
 import { formatQuota, formatUsd } from '../lib/format';
@@ -27,7 +28,7 @@ function toolStatus(connected: boolean, installed: boolean): { label: string; to
 }
 
 export function DashboardPage() {
-  const { user, todayUsage, tools, session, logs, setPage, showToast, authIssue, reconnectAccount, refreshAccount } = useApp();
+  const { user, todayUsage, tools, session, logs, setPage, showToast, authIssue, reconnectAccount, refreshAccount, openCodexManager } = useApp();
   const readiness = resolveReadiness(tools);
   const demo = session?.mode === 'demo' || !isTauriRuntime();
   const displayName = user?.displayName || user?.username || '朋友';
@@ -35,7 +36,7 @@ export function DashboardPage() {
   const needsReconnect = Boolean(authIssue);
   const weekUsage = useMemo<DayUsage[]>(() => buildWeekUsage(logs, todayUsage), [logs, todayUsage]);
   const weekTotal = weekTotalUsd(weekUsage);
-  const codexInstalled = Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled);
+  const codexInstalled = Boolean(tools?.codexCliInstalled);
   const dshInstalled = Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled);
   const codex = needsReconnect
     ? { label: '需重新连接', tone: 'yellow' as const }
@@ -170,8 +171,11 @@ export function DashboardPage() {
           icon={<CodexBadge size={36} />}
           title="Codex"
           status={codex}
+          detail={accountSourceLabel(tools?.codexAccountSource)}
           actionLabel={needsReconnect ? '重新连接' : codex.tone === 'green' ? '打开' : codex.tone === 'yellow' ? '去连接' : '去安装'}
           onAction={() => void runToolAction('codex', Boolean(tools?.codexConfigured))}
+          secondaryLabel="管理"
+          onSecondary={() => openCodexManager()}
         />
         <ToolTile
           icon={<DshBadge size={36} />}
@@ -189,14 +193,20 @@ function ToolTile({
   icon,
   title,
   status,
+  detail,
   actionLabel,
   onAction,
+  secondaryLabel,
+  onSecondary,
 }: {
   icon: ReactNode;
   title: string;
   status: { label: string; tone: ToolTone };
+  detail?: string;
   actionLabel: string;
   onAction: () => void;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }) {
   const muted = status.tone === 'slate';
   return (
@@ -204,10 +214,16 @@ function ToolTile({
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-canvas">{icon}</div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] font-medium text-ink">{title}</div>
-        <div className="mt-1">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <StatusBadge status={status.tone} label={status.label} />
+          {detail ? <span className="text-[12px] text-muted">{detail}</span> : null}
         </div>
       </div>
+      {secondaryLabel && onSecondary ? (
+        <button type="button" className="btn-ghost shrink-0" onClick={onSecondary}>
+          {secondaryLabel}
+        </button>
+      ) : null}
       <button type="button" className="btn-ghost shrink-0" onClick={onAction}>
         {actionLabel}
       </button>

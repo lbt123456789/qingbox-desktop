@@ -5,6 +5,10 @@ const KEYS = {
   apiKey: 'qingbox.apiKey',
   activeRoute: 'qingbox.activeRoute',
   routeUrls: 'qingbox.routeUrls',
+  codexAccountSource: 'qingbox.codexAccountSource',
+  codexModel: 'qingbox.codexModel',
+  codexCustomApiKey: 'qingbox.codexCustomApiKey',
+  codexCustomBaseUrl: 'qingbox.codexCustomBaseUrl',
 } as const;
 
 export function loadServerUrl(fallback: string): string {
@@ -71,4 +75,42 @@ export function loadRouteUrls(): Record<string, string> {
 
 export function saveRouteUrls(urls: Record<string, string>): void {
   localStorage.setItem(KEYS.routeUrls, JSON.stringify(urls));
+}
+
+export function loadCodexAccountSource(): 'lumi' | 'official' | 'custom' {
+  const value = localStorage.getItem(KEYS.codexAccountSource);
+  if (value === 'official' || value === 'custom' || value === 'lumi') return value;
+  return 'lumi';
+}
+
+export function saveCodexAccountSource(source: 'lumi' | 'official' | 'custom'): void {
+  localStorage.setItem(KEYS.codexAccountSource, source);
+}
+
+export function loadCodexModel(fallback: string): string {
+  return localStorage.getItem(KEYS.codexModel) || fallback;
+}
+
+export function saveCodexModel(model: string): void {
+  localStorage.setItem(KEYS.codexModel, model);
+}
+
+export function loadCodexCustomApiKey(): string {
+  return localStorage.getItem(KEYS.codexCustomApiKey) || '';
+}
+
+export function saveCodexCustomApiKey(key: string): void {
+  if (key.trim()) {
+    localStorage.setItem(KEYS.codexCustomApiKey, key.trim());
+  } else {
+    localStorage.removeItem(KEYS.codexCustomApiKey);
+  }
+}
+
+export function loadCodexCustomBaseUrl(): string {
+  return localStorage.getItem(KEYS.codexCustomBaseUrl) || '';
+}
+
+export function saveCodexCustomBaseUrl(url: string): void {
+  localStorage.setItem(KEYS.codexCustomBaseUrl, url.trim());
 }
