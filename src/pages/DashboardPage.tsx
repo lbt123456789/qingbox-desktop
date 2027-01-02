@@ -37,8 +37,12 @@ export function DashboardPage() {
   const weekTotal = weekTotalUsd(weekUsage);
   const codexInstalled = Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled);
   const dshInstalled = Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled);
-  const codex = toolStatus(Boolean(tools?.codexConfigured), codexInstalled);
-  const dsh = toolStatus(Boolean(tools?.dshConfigured), dshInstalled);
+  const codex = needsReconnect
+    ? { label: '需重新连接', tone: 'yellow' as const }
+    : toolStatus(Boolean(tools?.codexConfigured), codexInstalled);
+  const dsh = needsReconnect
+    ? { label: '需重新连接', tone: 'yellow' as const }
+    : toolStatus(Boolean(tools?.dshConfigured), dshInstalled);
 
   const heroTitle = needsReconnect
     ? '需要重新连接账户'
@@ -120,14 +124,9 @@ export function DashboardPage() {
       {authIssue ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3">
           <p className="text-[13px] text-ink">{authIssue}</p>
-          <div className="flex gap-2">
-            <button type="button" className="btn-secondary h-8" onClick={() => void refreshAccount()}>
-              重试
-            </button>
-            <button type="button" className="btn-secondary h-8" onClick={reconnectAccount}>
-              重新连接
-            </button>
-          </div>
+          <button type="button" className="btn-secondary h-8" onClick={() => void refreshAccount()}>
+            重试
+          </button>
         </div>
       ) : null}
 
@@ -171,14 +170,14 @@ export function DashboardPage() {
           icon={<CodexBadge size={36} />}
           title="Codex"
           status={codex}
-          actionLabel={codex.tone === 'green' ? '打开' : codex.tone === 'yellow' ? '去连接' : '去安装'}
+          actionLabel={needsReconnect ? '重新连接' : codex.tone === 'green' ? '打开' : codex.tone === 'yellow' ? '去连接' : '去安装'}
           onAction={() => void runToolAction('codex', Boolean(tools?.codexConfigured))}
         />
         <ToolTile
           icon={<DshBadge size={36} />}
           title="DeepSeek Harness"
           status={dsh}
-          actionLabel={dsh.tone === 'green' ? '打开' : dsh.tone === 'yellow' ? '去连接' : '去安装'}
+          actionLabel={needsReconnect ? '重新连接' : dsh.tone === 'green' ? '打开' : dsh.tone === 'yellow' ? '去连接' : '去安装'}
           onAction={() => void runToolAction('dsh', Boolean(tools?.dshConfigured))}
         />
       </section>
@@ -237,7 +236,7 @@ function UsageBars({ days }: { days: DayUsage[] }) {
                 style={{ height }}
                 title={`${day.label} ${formatUsd(day.amountUsd)}`}
               />
-              <div className={`mt-2 text-[11px] ${day.isToday ? 'font-medium text-accent' : 'text-muted'}`}>
+              <div className={`mt-2 text-[11px] ${day.isToday ? 'font-medium text-emerald-800 dark:text-emerald-300' : 'text-muted'}`}>
                 {day.isToday ? '今天' : day.label}
               </div>
             </div>

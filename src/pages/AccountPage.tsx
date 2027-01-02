@@ -35,7 +35,7 @@ function paymentStatusLabel(status: PaymentStatus): string {
 function paymentStatusClass(status: PaymentStatus): string {
   if (status === 'credited') return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
   if (status === 'failed' || status === 'canceled') return 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
-  return 'bg-amber-500/10 text-amber-700 dark:text-amber-300';
+  return 'bg-amber-500/10 text-amber-800 dark:text-amber-200';
 }
 
 function parseCustomAmount(value: string): { amount: number | null; error: string | null } {
@@ -109,6 +109,7 @@ export function AccountPage() {
           typeLabel: '充值',
           method: '支付宝',
           amountUsd: 20,
+          payCny: 20,
           status: 'canceled' as const,
           orderId: 'ALI-DEMO-CANCEL',
         },
@@ -145,6 +146,7 @@ export function AccountPage() {
         orderId: 'ALI-DEMO-10',
         recordId: 3,
         amountUsd: 10,
+        payCny: 10,
         simulated: true,
         status: 'pending',
       });
@@ -154,6 +156,7 @@ export function AccountPage() {
         orderId: 'ALI-DEMO-CANCEL',
         recordId: 4,
         amountUsd: 20,
+        payCny: 20,
         simulated: true,
         status: 'canceled',
       });
@@ -387,7 +390,7 @@ export function AccountPage() {
                     placeholder={`输入 ${formatCnyAmount(appConfig.rechargeCustomMin, 0)} 至 ${formatCnyAmount(appConfig.rechargeCustomMax, 0)} 之间的金额`}
                     value={customAmount}
                     disabled={!canRecharge || busy}
-                    onChange={(event) => setCustomAmount(event.target.value.replace(/[^\d.]/g, ''))}
+                    onChange={(event) => setCustomAmount(event.target.value)}
                   />
                   {customAmount && customParsed.error ? (
                     <p className="mt-1.5 text-[12px] text-rose-600 dark:text-rose-300">{customParsed.error}</p>
@@ -702,7 +705,7 @@ export function AccountPage() {
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               {order.status === 'pending' || order.status === 'paying' ? (
                 <button type="button" className="btn-secondary" disabled={busy} onClick={() => void refreshOrderStatus()}>
-                  刷新订单状态
+                  {busy ? '刷新中…' : '刷新订单状态'}
                 </button>
               ) : null}
               {order.simulated && session?.mode === 'demo' && (order.status === 'paying' || order.status === 'pending') ? (

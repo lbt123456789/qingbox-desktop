@@ -193,7 +193,10 @@ export function AuthPage() {
               type="button"
               className="btn-secondary w-full"
               onClick={() => {
-                setServerUrl(draftUrl);
+                if (!setServerUrl(draftUrl)) {
+                  showToast('请填写以 http:// 或 https:// 开头的完整地址', 'error');
+                  return;
+                }
                 showToast('连接地址已保存', 'success');
               }}
             >

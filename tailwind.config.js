@@ -15,7 +15,7 @@ export default {
         hover: 'var(--hover)',
         pill: 'var(--pill)',
         accent: {
-          DEFAULT: '#059669',
+          DEFAULT: '#047857',
           bright: '#10B981',
         },
       },

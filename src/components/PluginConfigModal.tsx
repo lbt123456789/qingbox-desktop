@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 import type { CapabilityPlugin, PluginConfigField } from '../data/pluginRegistry';
 
@@ -22,6 +22,14 @@ export function PluginConfigModal({
   const [error, setError] = useState<string | null>(null);
   const fields = plugin.configFields ?? [];
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !busy) onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
   function submit() {
     for (const field of fields) {
       const value = draft[field.key]?.trim() ?? '';
@@ -39,8 +47,8 @@ export function PluginConfigModal({
   }
 
   return (
-    <div className="modal-backdrop z-50">
-      <div className="surface w-full max-w-lg overflow-hidden">
+    <div className="modal-backdrop z-50" onClick={() => !busy && onClose()}>
+      <div className="surface w-full max-w-lg overflow-hidden" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
             <div className="text-[12px] text-muted">插件配置</div>

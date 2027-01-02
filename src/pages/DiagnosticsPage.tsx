@@ -63,6 +63,7 @@ export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
     setRunning(true);
     try {
       if (session?.mode === 'demo' || !isTauriRuntime()) {
+        await new Promise((resolve) => window.setTimeout(resolve, 360));
         setItems(demoDiagnostics());
       } else {
         setItems(await runDiagnosticsNative(user?.quota ?? null));

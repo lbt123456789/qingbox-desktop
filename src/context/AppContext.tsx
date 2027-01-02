@@ -13,7 +13,7 @@ import * as api from '../lib/api';
 import { demoApiKey, demoLogs, demoRecharges, resolveDemoTools, resolveDemoUser } from '../lib/demo';
 import { toFriendlyError } from '../lib/errors';
 import { isPreview } from '../lib/preview';
-import { normalizeRouteUrl, resolveRoutes, type ServiceRoute } from '../lib/routes';
+import { parseHttpUrl, resolveRoutes, type ServiceRoute } from '../lib/routes';
 import {
   clearSession,
   dismissAnnouncement,
@@ -81,9 +81,9 @@ interface AppContextValue {
   reconnectAccount: () => void;
   refreshPlugins: () => Promise<void>;
   setEnabledPluginIds: (ids: string[]) => void;
-  setServerUrl: (url: string) => void;
+  setServerUrl: (url: string) => boolean;
   setActiveRoute: (routeId: string) => void;
-  saveRouteUrl: (routeId: string, url: string) => void;
+  saveRouteUrl: (routeId: string, url: string) => boolean;
   showToast: (message: string, tone?: ToastState['tone']) => void;
   hideAnnouncement: () => void;
   enterDemo: () => Promise<void>;
@@ -197,7 +197,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setServerUrl = useCallback((url: string) => {
-    const next = normalizeRouteUrl(url, appConfig.defaultServerUrl);
+    const next = parseHttpUrl(url);
+    if (!next) return false;
     const nextRoutes = routes.map((route) => (route.id === activeRouteId ? { ...route, url: next } : route));
     setRoutes(nextRoutes);
     saveRouteUrls(Object.fromEntries(nextRoutes.map((route) => [route.id, route.url])));
@@ -209,6 +210,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveSession(nextSession);
       return nextSession;
     });
+    return true;
   }, [activeRouteId, routes]);
 
   const setActiveRoute = useCallback((routeId: string) => {
@@ -217,11 +219,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [persistRoutes, routes]);
 
   const saveRouteUrl = useCallback((routeId: string, url: string) => {
-    const fallback = appConfig.routes.find((route) => route.id === routeId)?.url || appConfig.defaultServerUrl;
-    const nextRoutes = routes.map((route) =>
-      route.id === routeId ? { ...route, url: normalizeRouteUrl(url, fallback) } : route,
-    );
+    const next = parseHttpUrl(url);
+    if (!next) return false;
+    const nextRoutes = routes.map((route) => (route.id === routeId ? { ...route, url: next } : route));
     persistRoutes(nextRoutes, activeRouteId);
+    return true;
   }, [activeRouteId, persistRoutes, routes]);
 
   const refreshTools = useCallback(async () => {

@@ -82,7 +82,13 @@ export function ToolsPage() {
         subtitle="连接官方工具，并按需开启能力插件。"
         action={
           toolsSection === 'connect' ? (
-            <button type="button" className="btn-secondary" onClick={() => void refreshTools()}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() =>
+                void refreshTools().then(() => showToast('已重新检测工具状态', 'success'))
+              }
+            >
               <RefreshCw size={14} />
               重新检测
             </button>
@@ -270,11 +276,11 @@ export function ToolsPage() {
             />
           </div>
 
-          <div className="surface mt-4 flex items-center gap-3 px-4 py-3 opacity-70">
+          <div className="surface mt-4 flex items-center gap-3 px-4 py-3">
             <ClaudeBadge size={28} />
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-muted">Claude Code</div>
-              <div className="text-[12px] text-faint">当前版本暂不可用。</div>
+              <div className="text-[12px] text-muted">当前版本暂不可用。</div>
             </div>
             <StatusBadge status="slate" label="暂不可用" />
           </div>
@@ -295,7 +301,10 @@ export function ToolsPage() {
                   showToast(`已切换至 ${route.name}，重新连接工具后生效`, 'success');
                 }}
                 onSaveUrl={(routeId, url) => {
-                  saveRouteUrl(routeId, url);
+                  if (!saveRouteUrl(routeId, url)) {
+                    showToast('请填写以 http:// 或 https:// 开头的完整地址', 'error');
+                    return;
+                  }
                   showToast('连接地址已保存', 'success');
                 }}
               />

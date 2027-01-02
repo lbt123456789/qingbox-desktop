@@ -197,6 +197,11 @@ export function PluginsPanel() {
         ))}
       </div>
 
+      {visible.length === 0 ? (
+        <div className="surface px-4 py-10 text-center text-[13px] text-muted">
+          {filter === 'enabled' ? '还没有开启的插件。打开开关后，这里会显示已开启的能力。' : '没有符合当前筛选的插件。'}
+        </div>
+      ) : (
       <div className="surface overflow-hidden">
         {visible.map((plugin, index) => {
           const Icon = ICONS[plugin.id as keyof typeof ICONS] ?? Globe;
@@ -293,6 +298,7 @@ export function PluginsPanel() {
           );
         })}
       </div>
+      )}
 
       {detail ? (
         <PluginDetail
@@ -334,9 +340,17 @@ function PluginDetail({
 }) {
   const [draft, setDraft] = useState(env);
 
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div className="modal-backdrop z-40">
-      <div className="surface flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden">
+    <div className="modal-backdrop z-40" onClick={onClose}>
+      <div className="surface flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
             <div className="text-[12px] text-muted">{plugin.category}</div>
