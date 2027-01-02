@@ -9,14 +9,14 @@ export function formatQuota(quota: number): string {
 }
 
 export function formatAccountMoney(amount: number, digits = 2): string {
-  return `${amount.toLocaleString('zh-CN', {
+  return `$${amount.toLocaleString('en-US', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  })} ${appConfig.quotaUnitLabel}`;
+  })}`;
 }
 
 export function currencyLabel(): string {
-  return `${appConfig.quotaUnitLabel}（${appConfig.currencyCode}）`;
+  return `${appConfig.currencyCode} ($)`;
 }
 
 export function formatCny(quota: number): string {

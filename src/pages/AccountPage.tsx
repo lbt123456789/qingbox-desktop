@@ -97,7 +97,6 @@ export function AccountPage() {
   const payment = appConfig.paymentMethods.find((item) => item.id === 'alipay') ?? appConfig.paymentMethods[0];
   const accountReady = Boolean(user) && !authIssue && !balanceError;
   const canRecharge = accountReady && paymentAvailable;
-  const destination = user?.email || user?.username || '当前账户';
   const visibleRecharges = useMemo(() => {
     if (session?.mode === 'demo' && isPreview('paycancel')) {
       return [
@@ -263,7 +262,7 @@ export function AccountPage() {
     <div>
       <PageHeader
         title="账户"
-        subtitle="查看余额并完成充值。支付前请确认金额、币种和到账账户。"
+        subtitle="查看余额并完成充值。支付前请确认金额和币种。"
         action={
           accountSection === 'usage' ? (
             <button type="button" className="icon-btn" title="刷新" onClick={() => void refreshAll()}>
@@ -586,7 +585,7 @@ export function AccountPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[16px] font-semibold text-ink">确认充值信息</h2>
-                <p className="mt-1 text-[13px] text-muted">请核对订单金额、币种和到账去向后再提交支付。</p>
+                <p className="mt-1 text-[13px] text-muted">请核对订单金额和币种后再提交支付。</p>
               </div>
               <button type="button" className="icon-btn" onClick={() => setConfirmOpen(false)} title="关闭" disabled={busy}>
                 <X size={16} />
@@ -600,10 +599,6 @@ export function AccountPage() {
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">币种</dt>
                 <dd className="text-ink">{currencyLabel()}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted">到账去向</dt>
-                <dd className="text-ink">{destination}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">支付方式</dt>
@@ -656,10 +651,6 @@ export function AccountPage() {
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">订单号</dt>
                 <dd className="font-mono text-[12px] text-ink">{order.orderId}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted">到账去向</dt>
-                <dd className="text-ink">{destination}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">状态</dt>

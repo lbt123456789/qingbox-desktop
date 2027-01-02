@@ -33,7 +33,7 @@ export const appConfig = {
 
   /** New API 额度换算：默认 500000 额度 = 1 美元，可按实际站点调整 */
   quotaPerUnit: 500000,
-  quotaUnitLabel: '美元',
+  quotaUnitLabel: 'USD',
   currencyCode: 'USD',
 
   /** 余额低于该金额（元）时，显示低余额提醒并引导支付宝充值 */
