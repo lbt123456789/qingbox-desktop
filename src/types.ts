@@ -37,6 +37,7 @@ export interface RechargeRecord {
   typeLabel: string;
   method: string;
   amountUsd: number;
+  payCny?: number;
   status: PaymentStatus;
   orderId?: string;
 }
@@ -45,6 +46,7 @@ export interface AlipayOrder {
   orderId: string;
   recordId: number;
   amountUsd: number;
+  payCny?: number;
   payUrl?: string;
   simulated: boolean;
   status: PaymentStatus;

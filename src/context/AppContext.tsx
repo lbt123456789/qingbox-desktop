@@ -100,7 +100,7 @@ interface AppContextValue {
   refreshLogs: () => Promise<void>;
   refreshRecharges: () => Promise<void>;
   syncKey: () => Promise<string>;
-  createAlipayOrder: (amountUsd: number) => Promise<AlipayOrder>;
+  createAlipayOrder: (amountUsd: number, payCny?: number) => Promise<AlipayOrder>;
   completeAlipayOrder: (order: AlipayOrder) => Promise<void>;
   updateAlipayOrderStatus: (order: AlipayOrder, status: AlipayOrder['status']) => void;
   markToolConfigured: (tool: 'codex' | 'dsh') => void;
@@ -437,7 +437,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const paymentAvailable = Boolean(session) && (session?.mode === 'demo' || backendOnline);
 
   const createAlipayOrder = useCallback(
-    async (amountUsd: number) => {
+    async (amountUsd: number, payCny?: number) => {
       if (!session) throw new Error('请先登录');
       if (authIssue) throw new Error('登录状态已失效，请重新连接账户后再试。');
       if (balanceError || !user) throw new Error('余额加载失败，当前无法确认账户余额，暂不可充值。');
@@ -460,6 +460,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           typeLabel: '充值',
           method: '支付宝',
           amountUsd,
+          payCny,
           status: 'paying',
           orderId,
         },
@@ -469,6 +470,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         orderId,
         recordId,
         amountUsd,
+        payCny,
         payUrl,
         simulated,
         status: 'paying' as const,

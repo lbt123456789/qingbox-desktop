@@ -8,6 +8,7 @@ import { toFriendlyError } from '../lib/errors';
 import {
   currencyLabel,
   formatAccountMoney,
+  formatCnyAmount,
   formatQuota,
   formatShortDate,
   formatTime,
@@ -15,6 +16,7 @@ import {
   maskKey,
 } from '../lib/format';
 import { isPreview } from '../lib/preview';
+import { quoteRecharge, rechargeBonusUsd } from '../lib/recharge';
 import { openExternal } from '../lib/tauri';
 import type { AlipayOrder, PaymentStatus } from '../types';
 import { DiagnosticsPage } from './DiagnosticsPage';
@@ -43,10 +45,10 @@ function parseCustomAmount(value: string): { amount: number | null; error: strin
   const amount = Number(trimmed);
   if (!Number.isFinite(amount)) return { amount: null, error: '请输入有效金额' };
   if (amount < appConfig.rechargeCustomMin) {
-    return { amount: null, error: `自定义金额不能低于 ${formatAccountMoney(appConfig.rechargeCustomMin)}` };
+    return { amount: null, error: `自定义金额不能低于 ${formatCnyAmount(appConfig.rechargeCustomMin)}` };
   }
   if (amount > appConfig.rechargeCustomMax) {
-    return { amount: null, error: `自定义金额不能高于 ${formatAccountMoney(appConfig.rechargeCustomMax)}` };
+    return { amount: null, error: `自定义金额不能高于 ${formatCnyAmount(appConfig.rechargeCustomMax)}` };
   }
   return { amount, error: null };
 }
@@ -85,15 +87,16 @@ export function AccountPage() {
   const submittingRef = useRef(false);
 
   const customParsed = parseCustomAmount(customAmount);
-  const selectedAmount = useMemo(() => {
+  const selectedPayCny = useMemo(() => {
     if (amountChoice === 'custom') return customParsed.amount;
     return typeof amountChoice === 'number' ? amountChoice : null;
   }, [amountChoice, customParsed.amount]);
 
-  const bonusAmount = appConfig.rechargeBonusAmount > 0 ? appConfig.rechargeBonusAmount : 0;
+  const quote = selectedPayCny == null ? null : quoteRecharge(selectedPayCny);
   const feeAmount = appConfig.rechargeFeeAmount > 0 ? appConfig.rechargeFeeAmount : 0;
-  const payAmount = selectedAmount == null ? null : selectedAmount + feeAmount;
-  const creditAmount = selectedAmount == null ? null : selectedAmount + bonusAmount;
+  const payAmount = quote == null ? null : quote.payCny + feeAmount;
+  const creditAmount = quote?.creditUsd ?? null;
+  const bonusAmount = quote?.bonusUsd ?? 0;
   const payment = appConfig.paymentMethods.find((item) => item.id === 'alipay') ?? appConfig.paymentMethods[0];
   const accountReady = Boolean(user) && !authIssue && !balanceError;
   const canRecharge = accountReady && paymentAvailable;
@@ -175,7 +178,7 @@ export function AccountPage() {
       showToast(customParsed.error, 'error');
       return;
     }
-    if (!selectedAmount) {
+    if (!quote) {
       showToast('请先选择充值金额', 'error');
       return;
     }
@@ -184,11 +187,11 @@ export function AccountPage() {
 
   async function submitPayment() {
     if (submittingRef.current || busy) return;
-    if (!selectedAmount || !canRecharge) return;
+    if (!quote || !canRecharge) return;
     submittingRef.current = true;
     setBusy(true);
     try {
-      const next = await createAlipayOrder(selectedAmount);
+      const next = await createAlipayOrder(quote.creditUsd, quote.payCny);
       setConfirmOpen(false);
       setOrder(next);
       setTab('orders');
@@ -334,22 +337,33 @@ export function AccountPage() {
           <div className="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)]">
             <section>
               <h2 className="text-[14px] font-medium text-ink">选择金额</h2>
-              <p className="mt-1 text-[12px] text-muted">金额单位为{currencyLabel()}。请选择固定金额，或输入自定义金额。</p>
+              <p className="mt-1 text-[12px] text-muted">支付金额为人民币，到账金额为账户余额。请选择固定档位，或输入自定义金额。</p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {appConfig.rechargeAmounts.map((amount) => {
-                  const active = amountChoice === amount;
+                {appConfig.rechargeTiers.map((tier) => {
+                  const active = amountChoice === tier.payCny;
+                  const bonus = rechargeBonusUsd(tier);
                   return (
                     <button
-                      key={amount}
+                      key={tier.payCny}
                       type="button"
                       aria-pressed={active}
                       disabled={!canRecharge || busy}
-                      onClick={() => setAmountChoice(amount)}
-                      className={`flex h-11 items-center justify-center rounded-lg border text-[14px] font-medium tabular transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                        active ? 'border-accent bg-emerald-500/10 text-ink' : 'border-line bg-canvas text-ink hover:bg-hover'
+                      onClick={() => setAmountChoice(tier.payCny)}
+                      className={`relative overflow-hidden rounded-xl border px-3 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                        active ? 'border-accent bg-emerald-500/10' : 'border-line bg-canvas hover:bg-hover'
                       }`}
                     >
-                      {formatAccountMoney(amount, Number.isInteger(amount) ? 0 : 2)}
+                      {bonus > 0 ? (
+                        <span className="absolute right-0 top-0 rounded-bl-xl rounded-tr-xl bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                          送 {formatAccountMoney(bonus, Number.isInteger(bonus) ? 0 : 2)}
+                        </span>
+                      ) : null}
+                      <div className="tabular text-[18px] font-semibold tracking-tight text-ink">
+                        {formatCnyAmount(tier.payCny, Number.isInteger(tier.payCny) ? 0 : 2)}
+                      </div>
+                      <div className="mt-1 text-[12px] text-muted">
+                        到账 {formatAccountMoney(tier.creditUsd, Number.isInteger(tier.creditUsd) ? 0 : 2)}
+                      </div>
                     </button>
                   );
                 })}
@@ -358,7 +372,7 @@ export function AccountPage() {
                   aria-pressed={amountChoice === 'custom'}
                   disabled={!canRecharge || busy}
                   onClick={() => setAmountChoice('custom')}
-                  className={`flex h-11 items-center justify-center rounded-lg border text-[13px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex min-h-[74px] items-center justify-center rounded-xl border text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     amountChoice === 'custom' ? 'border-accent bg-emerald-500/10 text-ink' : 'border-line bg-canvas text-ink hover:bg-hover'
                   }`}
                 >
@@ -370,7 +384,7 @@ export function AccountPage() {
                   <input
                     className="input"
                     inputMode="decimal"
-                    placeholder={`输入 ${appConfig.rechargeCustomMin} 至 ${appConfig.rechargeCustomMax} 之间的金额`}
+                    placeholder={`输入 ${formatCnyAmount(appConfig.rechargeCustomMin, 0)} 至 ${formatCnyAmount(appConfig.rechargeCustomMax, 0)} 之间的金额`}
                     value={customAmount}
                     disabled={!canRecharge || busy}
                     onChange={(event) => setCustomAmount(event.target.value.replace(/[^\d.]/g, ''))}
@@ -379,7 +393,10 @@ export function AccountPage() {
                     <p className="mt-1.5 text-[12px] text-rose-600 dark:text-rose-300">{customParsed.error}</p>
                   ) : (
                     <p className="mt-1.5 text-[12px] text-muted">
-                      可输入 {formatAccountMoney(appConfig.rechargeCustomMin)} 至 {formatAccountMoney(appConfig.rechargeCustomMax)}，最多两位小数。
+                      可输入 {formatCnyAmount(appConfig.rechargeCustomMin)} 至 {formatCnyAmount(appConfig.rechargeCustomMax)}，最多两位小数。
+                      {quote && amountChoice === 'custom' && customParsed.amount != null
+                        ? ` 预计到账 ${formatAccountMoney(quote.creditUsd)}。`
+                        : ''}
                     </p>
                   )}
                 </div>
@@ -398,34 +415,34 @@ export function AccountPage() {
               <dl className="mt-3 space-y-2 text-[13px]">
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted">支付金额</dt>
-                  <dd className="tabular font-medium text-ink">{payAmount == null ? '--' : formatAccountMoney(payAmount)}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-muted">到账金额</dt>
-                  <dd className="tabular font-medium text-ink">{creditAmount == null ? '--' : formatAccountMoney(creditAmount)}</dd>
+                  <dd className="tabular font-medium text-ink">{payAmount == null ? '--' : formatCnyAmount(payAmount)}</dd>
                 </div>
                 {bonusAmount > 0 ? (
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-muted">赠送金额</dt>
-                    <dd className="tabular font-medium text-ink">{formatAccountMoney(bonusAmount)}</dd>
-                  </div>
-                ) : null}
-                {feeAmount > 0 ? (
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">手续费</dt>
-                    <dd className="tabular font-medium text-ink">{formatAccountMoney(feeAmount)}</dd>
+                    <dd className="tabular font-medium text-emerald-700 dark:text-emerald-300">+{formatAccountMoney(bonusAmount)}</dd>
                   </div>
                 ) : null}
                 <div className="flex items-center justify-between gap-3">
-                  <dt className="text-muted">币种</dt>
-                  <dd className="text-ink">{currencyLabel()}</dd>
+                  <dt className="text-muted">到账金额</dt>
+                  <dd className="tabular font-medium text-ink">{creditAmount == null ? '--' : formatAccountMoney(creditAmount)}</dd>
+                </div>
+                {feeAmount > 0 ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted">手续费</dt>
+                    <dd className="tabular font-medium text-ink">{formatCnyAmount(feeAmount)}</dd>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted">支付方式</dt>
+                  <dd className="text-ink">支付宝</dd>
                 </div>
               </dl>
               <button
                 type="button"
                 className="btn-primary mt-5 h-10 w-full"
                 onClick={openConfirm}
-                disabled={!canRecharge || busy || !selectedAmount}
+                disabled={!canRecharge || busy || !quote}
               >
                 {busy ? '正在提交…' : canRecharge ? '确认充值信息' : '当前不可充值'}
               </button>
@@ -579,13 +596,13 @@ export function AccountPage() {
         </>
       )}
 
-      {confirmOpen && selectedAmount != null && payAmount != null && creditAmount != null ? (
+      {confirmOpen && quote != null && payAmount != null && creditAmount != null ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6" onClick={() => !busy && setConfirmOpen(false)}>
           <div className="w-full max-w-[420px] rounded-2xl border border-line bg-card p-5 shadow-pop" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[16px] font-semibold text-ink">确认充值信息</h2>
-                <p className="mt-1 text-[13px] text-muted">请核对订单金额和币种后再提交支付。</p>
+                <p className="mt-1 text-[13px] text-muted">请核对支付金额和到账金额后再提交支付。</p>
               </div>
               <button type="button" className="icon-btn" onClick={() => setConfirmOpen(false)} title="关闭" disabled={busy}>
                 <X size={16} />
@@ -593,12 +610,18 @@ export function AccountPage() {
             </div>
             <dl className="mt-4 space-y-2 text-[13px]">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted">订单金额</dt>
-                <dd className="tabular font-medium text-ink">{formatAccountMoney(payAmount)}</dd>
+                <dt className="text-muted">支付金额</dt>
+                <dd className="tabular font-medium text-ink">{formatCnyAmount(payAmount)}</dd>
               </div>
+              {bonusAmount > 0 ? (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted">赠送金额</dt>
+                  <dd className="tabular font-medium text-emerald-700 dark:text-emerald-300">+{formatAccountMoney(bonusAmount)}</dd>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted">币种</dt>
-                <dd className="text-ink">{currencyLabel()}</dd>
+                <dt className="text-muted">到账金额</dt>
+                <dd className="tabular font-medium text-ink">{formatAccountMoney(creditAmount)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">支付方式</dt>
@@ -641,12 +664,14 @@ export function AccountPage() {
 
             <dl className="mt-4 space-y-2 text-[13px]">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted">订单金额</dt>
-                <dd className="tabular font-medium text-ink">{formatAccountMoney(order.amountUsd)}</dd>
+                <dt className="text-muted">支付金额</dt>
+                <dd className="tabular font-medium text-ink">
+                  {order.payCny != null ? formatCnyAmount(order.payCny) : formatAccountMoney(order.amountUsd)}
+                </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted">币种</dt>
-                <dd className="text-ink">{currencyLabel()}</dd>
+                <dt className="text-muted">到账金额</dt>
+                <dd className="tabular font-medium text-ink">{formatAccountMoney(order.amountUsd)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">订单号</dt>

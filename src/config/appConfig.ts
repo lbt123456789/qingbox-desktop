@@ -55,12 +55,21 @@ export const appConfig = {
     delayedPayment: '如果支付失败或长时间未到账，请先刷新订单状态。仍未到账时，请联系客服并提供订单号。',
   },
 
-  /** 充值金额选项，单位与 currencyCode 一致，可按实际售卖方案修改 */
-  rechargeAmounts: [10, 20, 50, 100, 220, 500, 1000],
+  /**
+   * 充值档位。payCny 为支付宝支付金额（人民币），creditUsd 为到账金额（账户美元余额）。
+   * 赠送金额 = creditUsd - payCny；为 0 时不展示赠送标签。
+   */
+  rechargeTiers: [
+    { payCny: 50, creditUsd: 50 },
+    { payCny: 100, creditUsd: 100 },
+    { payCny: 200, creditUsd: 220 },
+    { payCny: 500, creditUsd: 560 },
+    { payCny: 1000, creditUsd: 1150 },
+    { payCny: 2000, creditUsd: 2360 },
+    { payCny: 5000, creditUsd: 6000 },
+  ],
   rechargeCustomMin: 1,
   rechargeCustomMax: 5000,
-  /** 仅当后台实际配置了赠送或手续费时填写；为 0 时界面不展示对应项 */
-  rechargeBonusAmount: 0,
   rechargeFeeAmount: 0,
 
   /** 当前仅开放支付宝 */
