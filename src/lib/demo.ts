@@ -3,7 +3,7 @@ import type { DiagnosticItem, RechargeRecord, ToolDetection, UsageLog, UserProfi
 
 export const demoUser: UserProfile = {
   id: 1001,
-  username: 'qingbox_demo',
+  username: 'lumi_demo',
   displayName: '晴幼',
   email: 'demo@qydw.men',
   quota: 64250000,
@@ -22,7 +22,7 @@ export function resolveDemoUser(): UserProfile {
   return previewLow ? demoLowBalanceUser : demoUser;
 }
 
-export const demoApiKey = 'sk-qingbox-demo-7f3a9c21e8b4';
+export const demoApiKey = 'sk-lumi-demo-7f3a9c21e8b4';
 
 export const demoTools: ToolDetection = {
   platform: 'browser-preview',

@@ -1,11 +1,11 @@
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <img
-      src="/qingbox-mark.png"
-      alt="QingBox"
+      src="/lumi-mark.png"
+      alt="Lumi"
       width={size}
       height={size}
-      className="rounded-md object-contain"
+      className="object-contain"
     />
   );
 }

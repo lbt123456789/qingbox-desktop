@@ -1,9 +1,9 @@
 /**
- * QingBox 桌面端可编辑业务配置。
+ * Lumi 桌面端可编辑业务配置。
  * 修改本文件后重新启动客户端即可生效。
  */
 export const appConfig = {
-  appName: 'QingBox',
+  appName: 'Lumi',
   appVersion: '0.1.0',
   brandByline: 'by 晴幼',
 
@@ -11,8 +11,8 @@ export const appConfig = {
   defaultServerUrl: 'http://localhost:3000',
 
   /**
-   * 服务线路。工具接入与启动会使用当前选中线路的地址。
-   * 上线后只需改这里的 url，或在工具中心保存新的线路地址。
+   * 账户服务连接。工具接入与启动会使用当前选中连接的地址。
+   * 上线后只需改这里的 url，或在工具中心保存新的连接地址。
    */
   routes: [
     {
@@ -41,7 +41,7 @@ export const appConfig = {
 
   announcement: {
     enabled: true,
-    text: '欢迎使用 QingBox 桌面端。完成账号登录、官方工具安装与接入后，即可开始使用。',
+    text: '欢迎使用 Lumi 桌面端。完成账号登录、官方工具安装与接入后，即可开始使用。',
     linkLabel: '查看说明',
     linkUrl: 'https://qydw.men',
   },

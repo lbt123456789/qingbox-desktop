@@ -35,5 +35,5 @@ pub fn run() {
             commands::toggle_codex_mcp_plugin,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running QingBox");
+        .expect("error while running Lumi");
 }

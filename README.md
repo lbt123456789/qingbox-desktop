@@ -1,14 +1,14 @@
-# QingBox 桌面端（商业轻装版 V1）
+# Lumi 桌面端（商业轻装版 V1）
 
-QingBox 是晴幼推出的商业桌面客户端，用于官方工具安装、接入配置、账号管理与 API 服务。界面为简体中文，面向需要快速上手的日常用户。
+Lumi 是晴幼推出的商业桌面客户端，用于官方工具安装、接入配置、账号管理与 API 服务。界面为简体中文，面向需要快速上手的日常用户。
 
-本仓库是 **Tauri 2 + React + TypeScript + Vite + Tailwind CSS** 桌面应用，不是托管网页。
+本仓库是 **Tauri 2 + React + TypeScript + Vite + Tailwind CSS** 桌面应用，不是托管网页。GitHub 仓库名仍为 `qingbox-desktop`。
 
 ## 功能概览
 
 - 登录 / 注册，连接 New API 兼容后端
 - 工作台：余额、今日消耗、工具状态与新手三步
-- 工具中心：服务线路切换与延迟测速，以及 Codex（CLI + 桌面版）、DeepSeek Harness、Claude Code 预告
+- 工具中心：账户服务连接切换与延迟测速，以及 Codex（CLI + 桌面版）、DeepSeek Harness、Claude Code 预告
 - 能力插件：一键为 Codex 开启桌面、浏览器、搜索等能力，并自动备份配置
 - 精选素材：可预览、复制、导出的中文模板
 - 账户与充值：余额充值、支付宝、充值记录、消费明细与 API Key
@@ -69,7 +69,7 @@ src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/
 触发方式：
 
 1. 推送版本标签，例如 `v0.1.0`
-2. 或在 GitHub 仓库的 Actions 页面手动运行 `Release QingBox Desktop`（`workflow_dispatch`）
+2. 或在 GitHub 仓库的 Actions 页面手动运行 `Release Lumi Desktop`（`workflow_dispatch`）
 
 工作流会分别构建：
 
@@ -88,4 +88,12 @@ cd src-tauri && cargo check
 
 ## 品牌与资源
 
-官方标志已放入 `public/qingbox-logo.png` 与 `src-tauri/icons/`，用于界面展示和应用图标。
+官方标志已放入 `public/lumi-logo.png` 与 `src-tauri/icons/`，用于界面展示和应用图标。
+
+为避免已安装用户丢失本地设置，以下内部标识保持不变：
+
+- 应用标识 `men.qydw.qingbox`
+- 本地存储键名 `qingbox.*`
+- Rust 包名 `qingbox` / `qingbox_lib`
+- npm 包名 `qingbox-desktop`
+- 工具配置中的接入标识 `qingbox`、`QINGBOX_API_KEY` 与 `# BEGIN QINGBOX` 区块标记

@@ -146,7 +146,7 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
       {
         key: 'ALLOWED_DIR',
         label: '允许访问的文件夹',
-        placeholder: '例如 /Users/你的名字/Documents/QingBox',
+        placeholder: '例如 /Users/你的名字/Documents/Lumi',
         asArg: true,
       },
     ],
@@ -185,7 +185,7 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     capabilities: [
       '把日报、周报草稿发到已配置的群机器人',
       '支持飞书和企业微信的自定义机器人地址',
-      '地址和签名密钥只写入本机，不会上传到 QingBox',
+      '地址和签名密钥只写入本机，不会上传到 Lumi',
     ],
     examples: ['把这份周报摘要发到项目群', '把今天的待办整理结果发到企业微信群'],
     tools: ['codex'],

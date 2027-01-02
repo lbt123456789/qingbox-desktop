@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "QingBox",
+  "productName": "Lumi",
   "version": "0.1.0",
   "identifier": "men.qydw.qingbox",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "QingBox",
+        "title": "Lumi",
         "width": 1180,
         "height": 760,
         "minWidth": 1024,

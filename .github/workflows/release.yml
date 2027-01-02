@@ -1,4 +1,4 @@
-name: Release QingBox Desktop
+name: Release Lumi Desktop
 
 on:
   push:
@@ -54,9 +54,9 @@ jobs:
           APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-latest' && '-' || '' }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('draft-{0}', github.run_number) }}
-          releaseName: ${{ github.ref_type == 'tag' && format('QingBox {0}', github.ref_name) || format('QingBox draft {0}', github.run_number) }}
+          releaseName: ${{ github.ref_type == 'tag' && format('Lumi {0}', github.ref_name) || format('Lumi draft {0}', github.run_number) }}
           releaseBody: |
-            QingBox 桌面端构建产物。
+            Lumi 桌面端构建产物。
             - Windows x64：NSIS 安装包（.exe）
             - macOS Apple Silicon：磁盘镜像（.dmg）
             - macOS Intel：磁盘镜像（.dmg）
@@ -67,7 +67,7 @@ jobs:
       - name: Verify macOS bundle signature
         if: matrix.platform == 'macos-latest'
         run: |
-          APP="src-tauri/target/${{ matrix.target }}/release/bundle/macos/QingBox.app"
+          APP="src-tauri/target/${{ matrix.target }}/release/bundle/macos/Lumi.app"
           if [ ! -d "$APP" ]; then
             echo "Built app bundle not found: $APP"
             exit 1

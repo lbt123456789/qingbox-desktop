@@ -78,7 +78,7 @@ pub fn pick_work_folder() -> Result<Option<String>, String> {
 
 pub fn prepare_sample_workspace(scenario_id: &str, files: &[SampleFile]) -> Result<String, String> {
     let safe_id = sanitize_segment(scenario_id)?;
-    let root = home_dir()?.join("QingBox").join("samples").join(safe_id);
+    let root = branded_user_dir(home_dir()?)?.join("samples").join(safe_id);
     if root.exists() {
         fs::remove_dir_all(&root).map_err(|e| format!("无法刷新示例文件夹：{e}"))?;
     }
@@ -92,10 +92,11 @@ pub fn prepare_sample_workspace(scenario_id: &str, files: &[SampleFile]) -> Resu
 
 pub fn export_markdown_file(filename: &str, content: &str) -> Result<String, String> {
     let name = sanitize_filename(filename)?;
-    let dir = dirs::download_dir()
-        .or_else(|| home_dir().ok())
-        .ok_or_else(|| "无法定位下载目录".to_string())?
-        .join("QingBox");
+    let dir = branded_user_dir(
+        dirs::download_dir()
+            .or_else(|| home_dir().ok())
+            .ok_or_else(|| "无法定位下载目录".to_string())?,
+    )?;
     fs::create_dir_all(&dir).map_err(|e| format!("无法创建导出目录：{e}"))?;
     let path = dir.join(name);
     fs::write(&path, content).map_err(|e| format!("无法写入文件：{e}"))?;
@@ -107,7 +108,7 @@ pub fn run_scenario_task(folder: &str, engine: &str, prompt: &str) -> Result<Sce
     if !folder_path.is_dir() {
         return Err("工作文件夹不存在，请重新选择。".into());
     }
-    let task_file = folder_path.join("qingbox-task.md");
+    let task_file = folder_path.join("lumi-task.md");
     fs::write(&task_file, prompt).map_err(|e| format!("无法写入任务说明：{e}"))?;
     let task_path = task_file.to_string_lossy().to_string();
 
@@ -131,7 +132,7 @@ fn launch_codex_in_folder(folder: &Path, prompt: &str, task_path: &str) -> Resul
             .map_err(|e| format!("无法在工作文件夹中启动 Codex：{e}"))?;
         return Ok(ScenarioRunResult {
             ok: true,
-            message: "已在所选文件夹中启动 Codex，并写入任务说明 qingbox-task.md。".into(),
+            message: "已在所选文件夹中启动 Codex，并写入任务说明 lumi-task.md。".into(),
             task_file: task_path.to_string(),
         });
     }
@@ -161,7 +162,7 @@ fn launch_dsh_in_folder(folder: &Path, task_path: &str) -> Result<ScenarioRunRes
         if cmd.spawn().is_ok() {
             return Ok(ScenarioRunResult {
                 ok: true,
-                message: "已在所选文件夹中启动 DeepSeek Harness，并写入任务说明 qingbox-task.md。".into(),
+                message: "已在所选文件夹中启动 DeepSeek Harness，并写入任务说明 lumi-task.md。".into(),
                 task_file: task_path.to_string(),
             });
         }
@@ -176,6 +177,16 @@ fn launch_dsh_in_folder(folder: &Path, task_path: &str) -> Result<ScenarioRunRes
         ),
         task_file: task_path.to_string(),
     })
+}
+
+fn branded_user_dir(base: PathBuf) -> Result<PathBuf, String> {
+    let next = base.join("Lumi");
+    let legacy = base.join("QingBox");
+    if !next.exists() && legacy.exists() {
+        Ok(legacy)
+    } else {
+        Ok(next)
+    }
 }
 
 fn sanitize_segment(value: &str) -> Result<String, String> {
