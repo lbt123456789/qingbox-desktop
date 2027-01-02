@@ -4,7 +4,7 @@ import type { DiagnosticItem, RechargeRecord, ToolDetection, UsageLog, UserProfi
 export const demoUser: UserProfile = {
   id: 1001,
   username: 'qingbox_demo',
-  displayName: '晴幼体验账号',
+  displayName: '晴幼',
   email: 'demo@qydw.men',
   quota: 64250000,
   usedQuota: 8750000,

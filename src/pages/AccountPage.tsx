@@ -19,7 +19,6 @@ import { isPreview } from '../lib/preview';
 import { quoteRecharge, rechargeBonusUsd } from '../lib/recharge';
 import { openExternal } from '../lib/tauri';
 import type { AlipayOrder, PaymentStatus } from '../types';
-import { DiagnosticsPage } from './DiagnosticsPage';
 
 type AccountTab = 'orders' | 'usage' | 'apikey';
 type AmountChoice = number | 'custom' | null;
@@ -68,8 +67,6 @@ export function AccountPage() {
     refreshRecharges,
     showToast,
     session,
-    accountSection,
-    setAccountSection,
     authIssue,
     balanceError,
     paymentAvailable,
@@ -260,9 +257,7 @@ export function AccountPage() {
       ? '余额加载失败'
       : !paymentAvailable
         ? '支付暂不可用'
-        : session?.mode === 'demo'
-          ? '演示预览'
-          : '账户正常';
+        : '账户正常';
 
   return (
     <div>
@@ -270,39 +265,13 @@ export function AccountPage() {
         title="账户"
         subtitle="查看余额并完成充值。支付前请确认金额和币种。"
         action={
-          accountSection === 'usage' ? (
-            <button type="button" className="icon-btn" title="刷新" onClick={() => void refreshAll()}>
-              <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-            </button>
-          ) : null
+          <button type="button" className="icon-btn" title="刷新" onClick={() => void refreshAll()}>
+            <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+          </button>
         }
       />
 
-      <div className="mb-4 inline-flex rounded-lg border border-line bg-sidebar p-1">
-        {(
-          [
-            ['usage', '充值'],
-            ['help', '诊断与帮助'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setAccountSection(id)}
-            className={`h-8 rounded-md px-3 text-[13px] transition ${
-              accountSection === id ? 'bg-card font-medium text-ink' : 'text-muted hover:text-ink'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {accountSection === 'help' ? (
-        <DiagnosticsPage embedded />
-      ) : (
-        <>
-          <section className="surface px-5 py-5">
+      <section className="surface px-5 py-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <div className="text-[12px] text-muted">当前余额</div>
@@ -527,7 +496,7 @@ export function AccountPage() {
                 </div>
                 {logs.length === 0 ? (
                   <div className="border-t border-line px-4 py-10 text-center text-[13px] text-muted">
-                    {session?.mode === 'demo' ? '暂无演示明细' : '暂无消费记录，完成第一次调用后将显示在这里。'}
+                    暂无消费记录，完成第一次调用后将显示在这里。
                   </div>
                 ) : (
                   <table className="w-full text-left text-[13px]">
@@ -596,8 +565,6 @@ export function AccountPage() {
               </div>
             ) : null}
           </section>
-        </>
-      )}
 
       {confirmOpen && quote != null && payAmount != null && creditAmount != null ? (
         <div className="modal-backdrop p-6" onClick={() => !busy && setConfirmOpen(false)}>

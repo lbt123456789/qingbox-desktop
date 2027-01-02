@@ -153,8 +153,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openHelp = useCallback(() => {
-    setPage('account');
-    setAccountSection('help');
+    setPage('help');
     setCommandOpen(false);
   }, []);
 
@@ -345,8 +344,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPage('dashboard');
     setToolsSection('connect');
     setAccountSection('usage');
-    showToast('已进入演示预览，可浏览全部模块', 'success');
-  }, [persistSession, serverUrl, showToast]);
+  }, [persistSession, serverUrl]);
 
   const login = useCallback(
     async (username: string, password: string) => {

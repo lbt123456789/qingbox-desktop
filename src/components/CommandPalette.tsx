@@ -28,7 +28,7 @@ export function CommandPalette() {
       { id: 'page-dashboard', title: '工作台', hint: '查看余额和用量', group: '页面', keywords: '工作台 dashboard', run: go('dashboard') },
       { id: 'page-tools', title: '工具', hint: '连接工具与插件', group: '页面', keywords: '工具 工具连接', run: go('tools') },
       { id: 'page-account', title: '账户', hint: '余额、充值与帮助', group: '页面', keywords: '账户 用量 充值', run: go('account') },
-      { id: 'page-help', title: '诊断与帮助', hint: '检查本机环境', group: '账户', keywords: '诊断 帮助', run: openHelp },
+      { id: 'page-help', title: '帮助与诊断', hint: '检查本机环境', group: '帮助', keywords: '诊断 帮助', run: openHelp },
       { id: 'tool-codex', title: 'Codex', hint: '工具', group: '工具', keywords: 'codex 工具', run: go('tools') },
       { id: 'tool-dsh', title: 'DeepSeek Harness', hint: '工具', group: '工具', keywords: 'deepseek harness dsh 工具', run: go('tools') },
       ...CAPABILITY_PLUGINS.map((plugin) => ({

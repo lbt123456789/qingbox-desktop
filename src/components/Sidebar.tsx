@@ -1,4 +1,4 @@
-import { LayoutGrid, LogOut, Moon, Search, Settings, Sun, Wallet, Wrench } from 'lucide-react';
+import { CircleHelp, LayoutGrid, LogOut, Moon, Search, Settings, Sun, Wallet, Wrench } from 'lucide-react';
 import { appConfig } from '../config/appConfig';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
@@ -13,7 +13,7 @@ const ITEMS: { id: PageId; label: string; icon: typeof LayoutGrid }[] = [
 ];
 
 export function Sidebar() {
-  const { page, setPage, setCommandOpen, user, logout, session } = useApp();
+  const { page, setPage, openHelp, setCommandOpen, user, logout, session } = useApp();
   const { theme, toggleTheme } = useTheme();
   const name = user?.displayName || user?.username || '未登录';
   const initial = name.slice(0, 1).toUpperCase();
@@ -72,7 +72,8 @@ export function Sidebar() {
           <div className="min-w-0 flex-1 max-[860px]:hidden">
             <div className="truncate text-[12px] font-medium text-ink">{name}</div>
             <div className="text-[11px] text-muted">
-              {session?.mode === 'demo' ? '演示预览' : user ? formatQuota(user.quota) : '--'}
+              {user ? formatQuota(user.quota) : '--'}
+              {session?.mode === 'demo' ? ' · 演示' : ''}
             </div>
           </div>
         </div>
@@ -82,6 +83,9 @@ export function Sidebar() {
           </button>
           <button type="button" className="icon-btn" onClick={() => setPage('account')} title="账户">
             <Settings size={15} />
+          </button>
+          <button type="button" className="icon-btn" onClick={openHelp} title="帮助与诊断">
+            <CircleHelp size={15} />
           </button>
           <button type="button" className="icon-btn" onClick={logout} title="退出">
             <LogOut size={15} />

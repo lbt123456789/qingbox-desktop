@@ -6,6 +6,7 @@ import { useApp } from './context/AppContext';
 import { AccountPage } from './pages/AccountPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { ToolsPage } from './pages/ToolsPage';
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
           {page === 'dashboard' ? <DashboardPage /> : null}
           {page === 'tools' ? <ToolsPage /> : null}
           {page === 'account' ? <AccountPage /> : null}
+          {page === 'help' ? <DiagnosticsPage /> : null}
         </main>
       </div>
       <CommandPalette />

@@ -1,4 +1,4 @@
-export type PageId = 'dashboard' | 'tools' | 'account';
+export type PageId = 'dashboard' | 'tools' | 'account' | 'help';
 
 export type ToolsSection = 'connect' | 'plugins';
 

@@ -103,8 +103,8 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <section className="surface flex flex-wrap items-center gap-4 px-5 py-5">
+    <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-5">
+      <section className="surface flex flex-wrap items-center gap-4 px-6 py-5">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-canvas">
           {readiness.primaryTool === 'dsh' ? <DshBadge size={40} /> : <CodexBadge size={40} />}
         </div>
@@ -130,8 +130,8 @@ export function DashboardPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.4fr)_minmax(0,0.6fr)]">
-        <section className="surface flex flex-col px-5 py-5">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.38fr)_minmax(0,0.62fr)]">
+        <section className="surface flex flex-col px-6 py-5">
           <div className="text-[12px] font-medium text-muted">账户余额</div>
           <div className="tabular mt-2 text-[32px] font-semibold tracking-tight text-ink">
             {user ? formatQuota(user.quota) : '--'}
@@ -150,7 +150,7 @@ export function DashboardPage() {
           </button>
         </section>
 
-        <section className="surface px-5 py-5">
+        <section className="surface px-6 py-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-[13px] font-medium text-ink">近 7 天用量</h2>
             {hasUsage ? <div className="tabular text-[13px] font-medium text-ink">{formatUsd(weekTotal)}</div> : null}
@@ -165,7 +165,7 @@ export function DashboardPage() {
         </section>
       </div>
 
-      <section className="grid gap-4 md:grid-cols-2">
+      <section className="grid gap-5 md:grid-cols-2">
         <ToolTile
           icon={<CodexBadge size={36} />}
           title="Codex"
