@@ -137,7 +137,7 @@ fn install_codex_cli() -> Result<ActionResult, String> {
     run_long_command("npm", &["install", "-g", "@openai/codex"])?;
     Ok(ActionResult {
         ok: true,
-        message: "Codex CLI 安装完成。可继续点击「一键接入 QingBox」。".into(),
+        message: "Codex CLI 安装完成。可继续点击「连接 Codex」。".into(),
     })
 }
 

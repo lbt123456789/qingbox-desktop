@@ -33,13 +33,13 @@ pub fn write_codex(endpoint: &str, api_key: &str, model: &str) -> Result<WriteRe
         String::new()
     };
     let mut config = format!(
-        r#"# QingBox 官方接入配置
+        r#"# Lumi 官方接入配置
 model_provider = "qingbox"
 model = "{}"
 cli_auth_credentials_store = "file"
 
 [model_providers.qingbox]
-name = "QingBox"
+name = "Lumi"
 base_url = "{}"
 wire_api = "responses"
 requires_openai_auth = true
@@ -106,7 +106,7 @@ pub fn write_dsh(endpoint: &str, api_key: &str, model: &str) -> Result<WriteResu
   config:
     providers:
       qingbox:
-        displayName: QingBox
+        displayName: Lumi
         apiKeyEnv: QINGBOX_API_KEY
         api: openai-completions
         baseURL: {base_url}
@@ -127,7 +127,7 @@ pub fn write_dsh(endpoint: &str, api_key: &str, model: &str) -> Result<WriteResu
 llm-pi-ai:
   providers:
     qingbox:
-      displayName: QingBox
+      displayName: Lumi
       apiKeyEnv: QINGBOX_API_KEY
       api: openai-completions
       baseURL: {base_url}

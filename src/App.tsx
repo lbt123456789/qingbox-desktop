@@ -13,7 +13,7 @@ export default function App() {
   const { ready, session, page } = useApp();
 
   if (!ready) {
-    return <div className="flex min-h-screen items-center justify-center bg-canvas text-[13px] text-muted">正在启动 QingBox…</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-canvas text-[13px] text-muted">正在启动 Lumi…</div>;
   }
 
   if (!session) {

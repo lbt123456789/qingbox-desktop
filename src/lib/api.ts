@@ -353,7 +353,7 @@ export async function syncApiKey(session: AuthSession): Promise<ApiTokenInfo> {
     method: 'POST',
     session,
     body: {
-      name: 'QingBox Desktop',
+      name: 'Lumi Desktop',
       expired_time: -1,
       remain_quota: 0,
       unlimited_quota: true,
@@ -364,7 +364,10 @@ export async function syncApiKey(session: AuthSession): Promise<ApiTokenInfo> {
   const refreshed = extractTokens(
     await request<unknown>(session.serverUrl, '/api/token/?p=1&size=20', { session }),
   );
-  const created = refreshed.find((item) => item.name === 'QingBox Desktop') || refreshed[0];
+  const created =
+    refreshed.find((item) => item.name === 'Lumi Desktop') ||
+    refreshed.find((item) => item.name === 'QingBox Desktop') ||
+    refreshed[0];
   if (!created) {
     throw new ApiError('已尝试创建令牌，但未能读取到可用 API Key');
   }

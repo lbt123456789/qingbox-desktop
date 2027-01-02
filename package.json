@@ -2,7 +2,7 @@
   "name": "qingbox-desktop",
   "private": true,
   "version": "0.1.0",
-  "description": "QingBox 桌面端（商业轻装版 V1）",
+  "description": "Lumi 桌面端（商业轻装版 V1）",
   "type": "module",
   "scripts": {
     "dev": "vite",
