@@ -1,3 +1,4 @@
+import { isPreview } from './preview';
 import { invokeCommand, isTauriRuntime } from './tauri';
 
 export interface RuntimeStatus {
@@ -70,36 +71,37 @@ export function runtimeReady(items: RuntimeStatus[], required: 'npx' | 'uv' | 'n
 }
 
 function demoRuntimeStatus(): RuntimeStatus[] {
+  const missing = isPreview('missingdeps');
   return [
     {
       id: 'node',
       label: 'Node.js',
-      installed: true,
-      version: 'v22.14.0',
+      installed: !missing,
+      version: missing ? null : 'v22.14.0',
       installCommand: demoNodeInstallCommand(),
       downloadUrl: NODE_DOWNLOAD,
     },
     {
       id: 'npx',
       label: 'npx',
-      installed: true,
-      version: '10.9.2',
+      installed: !missing,
+      version: missing ? null : '10.9.2',
       installCommand: demoNodeInstallCommand(),
       downloadUrl: NODE_DOWNLOAD,
     },
     {
       id: 'uv',
       label: 'uv',
-      installed: true,
-      version: 'uv 0.6.14',
+      installed: !missing,
+      version: missing ? null : 'uv 0.6.14',
       installCommand: demoUvInstallCommand(),
       downloadUrl: UV_DOWNLOAD,
     },
     {
       id: 'uvx',
       label: 'uvx',
-      installed: true,
-      version: 'uvx 0.6.14',
+      installed: !missing,
+      version: missing ? null : 'uvx 0.6.14',
       installCommand: demoUvInstallCommand(),
       downloadUrl: UV_DOWNLOAD,
     },

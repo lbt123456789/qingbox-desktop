@@ -4,13 +4,16 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { appConfig } from '../config/appConfig';
 import * as api from '../lib/api';
-import { demoApiKey, demoLogs, demoRecharges, demoTools, resolveDemoUser } from '../lib/demo';
-import { normalizeRouteUrl, resolveRoutes, type ServiceRoute } from '../lib/routes';
+import { demoApiKey, demoLogs, demoRecharges, resolveDemoTools, resolveDemoUser } from '../lib/demo';
+import { toFriendlyError } from '../lib/errors';
+import { isPreview } from '../lib/preview';
+import { parseHttpUrl, resolveRoutes, type ServiceRoute } from '../lib/routes';
 import {
   clearSession,
   dismissAnnouncement,
@@ -30,12 +33,14 @@ import {
   isTauriRuntime,
 } from '../lib/tauri';
 import type {
+  AccountSection,
   AlipayOrder,
   AuthSession,
   PageId,
   ToastState,
   RechargeRecord,
   ToolDetection,
+  ToolsSection,
   UsageLog,
   UserProfile,
 } from '../types';
@@ -48,30 +53,37 @@ interface AppContextValue {
   user: UserProfile | null;
   apiKey: string;
   page: PageId;
+  toolsSection: ToolsSection;
+  accountSection: AccountSection;
   commandOpen: boolean;
   focusPluginId: string | null;
-  focusMaterialId: string | null;
   enabledPluginIds: string[];
   tools: ToolDetection | null;
   logs: UsageLog[];
   recharges: RechargeRecord[];
   todayUsage: number;
   backendOnline: boolean;
+  authIssue: string | null;
+  balanceError: string | null;
+  paymentAvailable: boolean;
   announcementVisible: boolean;
   toast: ToastState | null;
   serverUrl: string;
   routes: ServiceRoute[];
   activeRouteId: string;
   setPage: (page: PageId) => void;
+  setToolsSection: (section: ToolsSection) => void;
+  setAccountSection: (section: AccountSection) => void;
   setCommandOpen: (open: boolean) => void;
   openPlugin: (pluginId: string) => void;
-  openMaterial: (materialId: string) => void;
+  openHelp: () => void;
   clearFocus: () => void;
+  reconnectAccount: () => void;
   refreshPlugins: () => Promise<void>;
   setEnabledPluginIds: (ids: string[]) => void;
-  setServerUrl: (url: string) => void;
+  setServerUrl: (url: string) => boolean;
   setActiveRoute: (routeId: string) => void;
-  saveRouteUrl: (routeId: string, url: string) => void;
+  saveRouteUrl: (routeId: string, url: string) => boolean;
   showToast: (message: string, tone?: ToastState['tone']) => void;
   hideAnnouncement: () => void;
   enterDemo: () => Promise<void>;
@@ -89,8 +101,9 @@ interface AppContextValue {
   refreshLogs: () => Promise<void>;
   refreshRecharges: () => Promise<void>;
   syncKey: () => Promise<string>;
-  createAlipayOrder: (amountUsd: number) => Promise<AlipayOrder>;
+  createAlipayOrder: (amountUsd: number, payCny?: number) => Promise<AlipayOrder>;
   completeAlipayOrder: (order: AlipayOrder) => Promise<void>;
+  updateAlipayOrderStatus: (order: AlipayOrder, status: AlipayOrder['status']) => void;
   markToolConfigured: (tool: 'codex' | 'dsh') => void;
 }
 
@@ -102,9 +115,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [page, setPage] = useState<PageId>('dashboard');
+  const [toolsSection, setToolsSection] = useState<ToolsSection>('connect');
+  const [accountSection, setAccountSection] = useState<AccountSection>('usage');
   const [commandOpen, setCommandOpen] = useState(false);
   const [focusPluginId, setFocusPluginId] = useState<string | null>(null);
-  const [focusMaterialId, setFocusMaterialId] = useState<string | null>(null);
+  const [authIssue, setAuthIssue] = useState<string | null>(null);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [enabledPluginIds, setEnabledPluginIds] = useState<string[]>([]);
   const [tools, setTools] = useState<ToolDetection | null>(null);
   const [logs, setLogs] = useState<UsageLog[]>([]);
@@ -126,24 +142,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return initialRoutes.find((route) => route.id === stored)?.url || initialRoutes[0]?.url || appConfig.defaultServerUrl;
   });
   const tauriAvailable = isTauriRuntime();
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const openPlugin = useCallback((pluginId: string) => {
-    setPage('plugins');
-    setFocusMaterialId(null);
+    setPage('tools');
+    setToolsSection('plugins');
     setFocusPluginId(pluginId);
     setCommandOpen(false);
   }, []);
 
-  const openMaterial = useCallback((materialId: string) => {
-    setPage('materials');
-    setFocusPluginId(null);
-    setFocusMaterialId(materialId);
+  const openHelp = useCallback(() => {
+    setPage('help');
     setCommandOpen(false);
   }, []);
 
   const clearFocus = useCallback(() => {
     setFocusPluginId(null);
-    setFocusMaterialId(null);
   }, []);
 
   const refreshPlugins = useCallback(async () => {
@@ -181,7 +196,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setServerUrl = useCallback((url: string) => {
-    const next = normalizeRouteUrl(url, appConfig.defaultServerUrl);
+    const next = parseHttpUrl(url);
+    if (!next) return false;
     const nextRoutes = routes.map((route) => (route.id === activeRouteId ? { ...route, url: next } : route));
     setRoutes(nextRoutes);
     saveRouteUrls(Object.fromEntries(nextRoutes.map((route) => [route.id, route.url])));
@@ -193,6 +209,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveSession(nextSession);
       return nextSession;
     });
+    return true;
   }, [activeRouteId, routes]);
 
   const setActiveRoute = useCallback((routeId: string) => {
@@ -201,28 +218,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [persistRoutes, routes]);
 
   const saveRouteUrl = useCallback((routeId: string, url: string) => {
-    const fallback = appConfig.routes.find((route) => route.id === routeId)?.url || appConfig.defaultServerUrl;
-    const nextRoutes = routes.map((route) =>
-      route.id === routeId ? { ...route, url: normalizeRouteUrl(url, fallback) } : route,
-    );
+    const next = parseHttpUrl(url);
+    if (!next) return false;
+    const nextRoutes = routes.map((route) => (route.id === routeId ? { ...route, url: next } : route));
     persistRoutes(nextRoutes, activeRouteId);
+    return true;
   }, [activeRouteId, persistRoutes, routes]);
 
   const refreshTools = useCallback(async () => {
     if (session?.mode === 'demo' || !tauriAvailable) {
-      setTools((current) => current ?? demoTools);
+      setTools((current) => current ?? resolveDemoTools());
       return;
     }
     try {
-      setTools(await detectToolsNative());
+      const detected = await detectToolsNative();
+      if (sessionRef.current && session?.token && sessionRef.current.token !== session.token) return;
+      setTools(detected);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '工具检测失败', 'error');
+      showToast(toFriendlyError(error, '工具检测失败，请稍后重试。').message, 'error');
     }
   }, [session?.mode, showToast, tauriAvailable]);
 
   const refreshLogs = useCallback(async () => {
     if (!session) return;
     if (session.mode === 'demo') {
+      if (isPreview('nodata')) {
+        setLogs([]);
+        setTodayUsage(0);
+        return;
+      }
       setLogs(demoLogs);
       setTodayUsage(268000);
       return;
@@ -232,10 +256,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         api.fetchLogs(session),
         api.fetchTodayUsage(session).catch(() => 0),
       ]);
+      if (sessionRef.current?.token !== session.token) return;
       setLogs(nextLogs);
       setTodayUsage(usage);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '读取消费明细失败', 'error');
+      const friendly = toFriendlyError(error, '读取消费明细失败，请稍后重试。');
+      if (friendly.kind === 'auth') setAuthIssue(friendly.message);
+      showToast(friendly.message, 'error');
     }
   }, [session, showToast]);
 
@@ -246,27 +273,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setRecharges(await api.fetchTopUps(session));
+      const next = await api.fetchTopUps(session);
+      if (sessionRef.current?.token !== session.token) return;
+      setRecharges(next);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '读取充值记录失败', 'error');
+      const friendly = toFriendlyError(error, '读取充值记录失败，请稍后重试。');
+      if (friendly.kind === 'auth') setAuthIssue(friendly.message);
+      showToast(friendly.message, 'error');
     }
   }, [session, showToast]);
 
   const refreshAccount = useCallback(async () => {
     if (!session) return;
     if (session.mode === 'demo') {
-      setUser(resolveDemoUser());
       setApiKey((current) => current || demoApiKey);
       setBackendOnline(false);
+      setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
+      setUser(resolveDemoUser());
+      if (isPreview('balanceerror')) {
+        setBalanceError('余额加载失败，当前无法确认账户余额，暂不可充值。');
+        return;
+      }
+      setBalanceError(null);
       return;
     }
     try {
       const profile = await api.fetchSelf(session);
+      if (sessionRef.current?.token !== session.token) return;
       setUser(profile);
       setBackendOnline(true);
+      setAuthIssue(null);
+      setBalanceError(null);
     } catch (error) {
       setBackendOnline(false);
-      showToast(error instanceof Error ? error.message : '同步账号信息失败', 'error');
+      const friendly = toFriendlyError(error, '同步账号信息失败，请稍后重试。');
+      if (friendly.kind === 'auth') {
+        setAuthIssue(friendly.message);
+      } else {
+        setBalanceError('余额加载失败，当前无法确认账户余额，暂不可充值。');
+      }
+      showToast(friendly.message, 'error');
     }
   }, [session, showToast]);
 
@@ -288,14 +334,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(resolveDemoUser());
     setApiKey(demoApiKey);
     saveApiKey(demoApiKey);
-    setTools(demoTools);
-    setLogs(demoLogs);
+    setTools(resolveDemoTools());
+    setLogs(isPreview('nodata') ? [] : demoLogs);
     setRecharges(demoRecharges);
-    setTodayUsage(268000);
+    setTodayUsage(isPreview('nodata') ? 0 : 268000);
     setBackendOnline(false);
+    setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
+    setBalanceError(isPreview('balanceerror') ? '余额加载失败，当前无法确认账户余额，暂不可充值。' : null);
     setPage('dashboard');
-    showToast('已进入演示预览，可浏览全部模块', 'success');
-  }, [persistSession, serverUrl, showToast]);
+    setToolsSection('connect');
+    setAccountSection('usage');
+  }, [persistSession, serverUrl]);
 
   const login = useCallback(
     async (username: string, password: string) => {
@@ -309,6 +358,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       persistSession(next);
       setUser(result.user);
       setBackendOnline(true);
+      setAuthIssue(null);
+      setBalanceError(null);
       setPage('dashboard');
       showToast('登录成功', 'success');
     },
@@ -339,6 +390,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         persistSession(next);
         setUser(result.user);
         setBackendOnline(true);
+        setAuthIssue(null);
+        setBalanceError(null);
         setPage('dashboard');
         showToast('注册成功', 'success');
       } catch {
@@ -366,8 +419,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRecharges([]);
     setTodayUsage(0);
     setPage('dashboard');
+    setToolsSection('connect');
+    setAccountSection('usage');
+    setAuthIssue(null);
+    setBalanceError(null);
     setCommandOpen(false);
   }, []);
+
+  const reconnectAccount = useCallback(() => {
+    logout();
+  }, [logout]);
 
   const syncKey = useCallback(async () => {
     if (!session) throw new Error('请先登录');
@@ -382,10 +443,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return token.key;
   }, [session]);
 
+  const paymentAvailable = Boolean(session) && (session?.mode === 'demo' || backendOnline);
+
   const createAlipayOrder = useCallback(
-    async (amountUsd: number) => {
+    async (amountUsd: number, payCny?: number) => {
       if (!session) throw new Error('请先登录');
-      const simulated = session.mode === 'demo' || !api.resolveAlipayGateway(session);
+      if (authIssue) throw new Error('登录状态已失效，请重新连接账户后再试。');
+      if (balanceError || !user) throw new Error('余额加载失败，当前无法确认账户余额，暂不可充值。');
+      if (session.mode !== 'demo' && !backendOnline) {
+        throw new Error('支付暂不可用，请稍后再试或联系客服。');
+      }
+      const simulated = session.mode === 'demo';
       let orderId = `ALI${Date.now()}`;
       let payUrl: string | undefined;
       if (!simulated) {
@@ -401,7 +469,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           typeLabel: '充值',
           method: '支付宝',
           amountUsd,
-          status: 'pending',
+          payCny,
+          status: 'paying',
+          orderId,
         },
         ...current,
       ]);
@@ -409,12 +479,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         orderId,
         recordId,
         amountUsd,
+        payCny,
         payUrl,
         simulated,
-        status: 'pending' as const,
+        status: 'paying' as const,
       };
     },
-    [session],
+    [authIssue, backendOnline, balanceError, session, user],
   );
 
   const completeAlipayOrder = useCallback(
@@ -437,6 +508,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [session],
   );
 
+  const updateAlipayOrderStatus = useCallback((order: AlipayOrder, status: AlipayOrder['status']) => {
+    setRecharges((current) =>
+      current.map((record) => (record.id === order.recordId ? { ...record, status } : record)),
+    );
+  }, []);
+
   const markToolConfigured = useCallback((tool: 'codex' | 'dsh') => {
     setTools((current) => {
       if (!current) return current;
@@ -453,10 +530,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setApiKey(loadApiKey());
       if (stored.mode === 'demo') {
         setUser(resolveDemoUser());
-        setTools(demoTools);
-        setLogs(demoLogs);
+        setTools(resolveDemoTools());
+        setLogs(isPreview('nodata') ? [] : demoLogs);
         setRecharges(demoRecharges);
-        setTodayUsage(268000);
+        setTodayUsage(isPreview('nodata') ? 0 : 268000);
+        setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
+        setBalanceError(isPreview('balanceerror') ? '余额加载失败，当前无法确认账户余额，暂不可充值。' : null);
       }
     }
     setReady(true);
@@ -511,25 +590,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       user,
       apiKey,
       page,
+      toolsSection,
+      accountSection,
       commandOpen,
       focusPluginId,
-      focusMaterialId,
       enabledPluginIds,
       tools,
       logs,
       recharges,
       todayUsage,
       backendOnline,
+      authIssue,
+      balanceError,
+      paymentAvailable,
       announcementVisible,
       toast,
       serverUrl,
       routes,
       activeRouteId,
       setPage,
+      setToolsSection,
+      setAccountSection,
       setCommandOpen,
       openPlugin,
-      openMaterial,
+      openHelp,
       clearFocus,
+      reconnectAccount,
       refreshPlugins,
       setEnabledPluginIds,
       setServerUrl,
@@ -552,12 +638,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       syncKey,
       createAlipayOrder,
       completeAlipayOrder,
+      updateAlipayOrderStatus,
       markToolConfigured,
     }),
     [
+      accountSection,
       announcementVisible,
       apiKey,
+      authIssue,
       backendOnline,
+      balanceError,
+      paymentAvailable,
       enterDemo,
       login,
       logout,
@@ -565,15 +656,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearFocus,
       commandOpen,
       enabledPluginIds,
-      focusMaterialId,
       focusPluginId,
-      openMaterial,
+      openHelp,
       openPlugin,
       page,
+      reconnectAccount,
       refreshPlugins,
       ready,
       completeAlipayOrder,
       createAlipayOrder,
+      updateAlipayOrderStatus,
       refreshAccount,
       refreshLogs,
       refreshRecharges,
@@ -593,6 +685,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast,
       todayUsage,
       tools,
+      toolsSection,
       user,
       logs,
       recharges,

@@ -1,6 +1,5 @@
 export type PluginTool = 'codex' | 'deepseek-harness';
 export type PluginFilter = 'all' | 'enabled' | 'system' | 'office';
-export type PluginBadge = '热门' | '推荐';
 export type PluginRuntime = 'npx' | 'uv' | 'none';
 
 export interface PluginEnvField {
@@ -26,9 +25,11 @@ export interface CapabilityPlugin {
   name: string;
   category: string;
   filterGroup: 'system' | 'office';
-  badge?: PluginBadge;
   benefit: string;
   summary: string;
+  purpose: string;
+  environment: string;
+  permissions: string[];
   capabilities: string[];
   examples: [string, string];
   tools: PluginTool[];
@@ -37,7 +38,6 @@ export interface CapabilityPlugin {
   requiredRuntime: PluginRuntime;
   envFields?: PluginEnvField[];
   configFields?: PluginConfigField[];
-  recommended?: boolean;
 }
 
 export const PLUGIN_FILTERS: { id: PluginFilter; label: string }[] = [
@@ -47,16 +47,16 @@ export const PLUGIN_FILTERS: { id: PluginFilter; label: string }[] = [
   { id: 'office', label: '办公与协作' },
 ];
 
-export const RECOMMENDED_PLUGIN_IDS = ['desktop-control', 'browser-playwright', 'web-search'];
-
 export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
   {
     id: 'desktop-control',
     name: '桌面操控助手',
     category: '系统操控',
     filterGroup: 'system',
-    badge: '热门',
     benefit: '让 Codex 整理桌面文件，并协助完成本机上的重复操作。',
+    purpose: '让已连接的工具查看并整理本机文件，协助完成重复的桌面操作。',
+    environment: '需要本机已安装 Node.js / npx。',
+    permissions: ['读取和整理你指定的本机文件夹', '在你确认后执行本机命令'],
     summary: '基于 Desktop Commander MCP，让 Codex 查看并整理本机文件、执行桌面相关操作，减少来回切换窗口。',
     capabilities: [
       '列出、移动和整理指定文件夹中的文件',
@@ -68,15 +68,16 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     command: 'npx',
     args: ['-y', '@wonderwhy-er/desktop-commander@latest'],
     requiredRuntime: 'npx',
-    recommended: true,
   },
   {
     id: 'browser-playwright',
     name: '浏览器自动操作',
     category: '网页自动化',
     filterGroup: 'system',
-    badge: '热门',
     benefit: '自动打开网页、抓取公开资料、填表并截取长图。',
+    purpose: '让已连接的工具操作浏览器，完成公开网页上的重复步骤。',
+    environment: '需要本机已安装 Node.js / npx。',
+    permissions: ['打开网页并读取页面上的公开信息', '按你的说明填写表单、点击按钮并截图'],
     summary: '基于 Playwright MCP，让 Codex 操作浏览器完成公开网页上的重复步骤。',
     capabilities: [
       '打开指定网页并读取页面上的公开信息',
@@ -88,15 +89,16 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     command: 'npx',
     args: ['-y', '@playwright/mcp@latest'],
     requiredRuntime: 'npx',
-    recommended: true,
   },
   {
     id: 'web-search',
     name: '实时联网搜索',
     category: '联网检索',
     filterGroup: 'system',
-    badge: '推荐',
     benefit: '查询最新价格、行业动态和竞品公开资料。',
+    purpose: '让已连接的工具检索公开网页上的新信息。',
+    environment: '需要 Node.js / npx，以及你自己申请的搜索 API Key。',
+    permissions: ['使用你填写的搜索 API Key 访问 Tavily 或 Brave 搜索服务', '把密钥写入本机 Codex 配置'],
     summary: '填写搜索 API Key 后，让 Codex 检索公开网页上的新信息。密钥只写入本机 Codex 配置。',
     capabilities: [
       '搜索公开网页并返回标题、摘要和链接',
@@ -108,7 +110,6 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     command: 'npx',
     args: ['-y', 'tavily-mcp@latest'],
     requiredRuntime: 'npx',
-    recommended: true,
     configFields: [
       {
         key: 'TAVILY_API_KEY',
@@ -126,8 +127,10 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     name: '本地文档与表格专家',
     category: '办公提效',
     filterGroup: 'office',
-    badge: '推荐',
     benefit: '读写你指定文件夹里的表格、文档和 Markdown。',
+    purpose: '让已连接的工具读取和汇总你指定文件夹里的本地资料。',
+    environment: '需要本机已安装 Node.js / npx，并指定允许访问的文件夹。',
+    permissions: ['只访问你指定的本机文件夹', '读取文档并把汇总结果写回该文件夹'],
     summary: '基于官方 Filesystem MCP，只允许访问你指定的文件夹，适合批量查看和汇总本地资料。',
     capabilities: [
       '读取指定文件夹中的 Markdown、文本和导出表格',
@@ -154,6 +157,9 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     category: '开发提效',
     filterGroup: 'office',
     benefit: '写代码和配环境时，优先查阅最新官方文档。',
+    purpose: '让已连接的工具查阅当前公开的官方技术文档。',
+    environment: '需要本机已安装 Node.js / npx。',
+    permissions: ['访问公开的官方文档服务', '读取文档内容并整理成步骤'],
     summary: '基于 Context7 MCP，让 Codex 拉取当前官方文档，减少过时参数和旧写法。',
     capabilities: [
       '按库名查找最新官方文档',
@@ -172,6 +178,9 @@ export const CAPABILITY_PLUGINS: CapabilityPlugin[] = [
     category: '团队协作',
     filterGroup: 'office',
     benefit: '把整理好的日报、周报和任务结果发给团队。',
+    purpose: '把整理结果发送到你配置的飞书或企业微信群。',
+    environment: '需要 Node.js / npx，以及飞书或企业微信群机器人的 Webhook 地址。',
+    permissions: ['向你填写的群机器人地址发送消息', '把地址和签名密钥写入本机 Codex 配置'],
     summary: '填写飞书或企业微信群机器人的 Webhook 地址后，可把整理结果推送到对应群聊。地址只写入本机 Codex 配置。',
     capabilities: [
       '把日报、周报草稿发到已配置的群机器人',
@@ -215,8 +224,11 @@ export function requiredConfigFields(plugin: CapabilityPlugin): PluginConfigFiel
 
 export function isPluginConfigured(plugin: CapabilityPlugin, env: Record<string, string> = {}): boolean {
   const required = requiredConfigFields(plugin);
-  if (required.length === 0) return true;
-  return required.every((field) => Boolean(env[field.key]?.trim()));
+  const requiredEnv = plugin.envFields ?? [];
+  return (
+    required.every((field) => Boolean(env[field.key]?.trim())) &&
+    requiredEnv.every((field) => Boolean(env[field.key]?.trim()))
+  );
 }
 
 export function resolvePluginCommand(plugin: CapabilityPlugin, env: Record<string, string> = {}): {

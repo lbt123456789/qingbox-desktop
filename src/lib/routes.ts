@@ -28,13 +28,22 @@ export function resolveRoutes(): ServiceRoute[] {
     const fallback = index === 0 && legacy?.trim() ? legacy.trim() : route.url;
     return {
       ...route,
-      url: savedUrl || fallback,
+      url: parseHttpUrl(savedUrl || fallback) || route.url,
     };
   });
 }
 
-export function normalizeRouteUrl(url: string, fallback: string): string {
-  return url.trim().replace(/\/$/, '') || fallback;
+export function parseHttpUrl(url: string): string | null {
+  const trimmed = url.trim().replace(/\/$/, '');
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (!parsed.hostname) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
 }
 
 export async function probeRouteLatency(route: ServiceRoute, demo: boolean): Promise<RouteLatency> {

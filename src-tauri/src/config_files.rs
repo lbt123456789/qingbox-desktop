@@ -27,19 +27,32 @@ pub fn write_codex(endpoint: &str, api_key: &str, model: &str) -> Result<WriteRe
     backup_if_exists(&auth_path, &mut backups)?;
 
     let base_url = normalize_openai_base(endpoint);
-    let config = format!(
+    let existing = if config_path.exists() {
+        fs::read_to_string(&config_path).map_err(|e| format!("读取 config.toml 失败：{e}"))?
+    } else {
+        String::new()
+    };
+    let mut config = format!(
         r#"# QingBox 官方接入配置
 model_provider = "qingbox"
-model = "{model}"
+model = "{}"
 cli_auth_credentials_store = "file"
 
 [model_providers.qingbox]
 name = "QingBox"
-base_url = "{base_url}"
+base_url = "{}"
 wire_api = "responses"
 requires_openai_auth = true
-"#
+"#,
+        escape_toml(model),
+        escape_toml(&base_url)
     );
+    let preserved = extract_mcp_sections(&existing);
+    if !preserved.trim().is_empty() {
+        config.push('\n');
+        config.push_str(preserved.trim());
+        config.push('\n');
+    }
     fs::write(&config_path, config).map_err(|e| format!("写入 config.toml 失败：{e}"))?;
 
     let auth = serde_json::json!({
@@ -190,7 +203,7 @@ fn upsert_credential(path: &Path, key: &str, value: &str) -> Result<(), String> 
 
 fn upsert_marked_block(path: &Path, block: &str) -> Result<(), String> {
     let existing = if path.exists() {
-        fs::read_to_string(path).unwrap_or_default()
+        fs::read_to_string(path).map_err(|e| format!("读取 {} 失败：{e}", path.display()))?
     } else {
         String::new()
     };
@@ -210,6 +223,25 @@ fn upsert_marked_block(path: &Path, block: &str) -> Result<(), String> {
         format!("{}\n\n{}", existing.trim_end(), block)
     };
     fs::write(path, next).map_err(|e| format!("写入 {} 失败：{e}", path.display()))
+}
+
+fn escape_toml(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn extract_mcp_sections(content: &str) -> String {
+    let mut kept = Vec::new();
+    let mut keeping = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            keeping = trimmed.starts_with("[mcp_servers.");
+        }
+        if keeping {
+            kept.push(line);
+        }
+    }
+    kept.join("\n")
 }
 
 fn restrict_file(path: &Path) {

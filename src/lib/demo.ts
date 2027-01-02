@@ -1,15 +1,16 @@
+import { isPreview } from './preview';
 import type { DiagnosticItem, RechargeRecord, ToolDetection, UsageLog, UserProfile } from '../types';
 
 export const demoUser: UserProfile = {
   id: 1001,
   username: 'qingbox_demo',
-  displayName: '晴幼体验账号',
+  displayName: '晴幼',
   email: 'demo@qydw.men',
   quota: 64250000,
   usedQuota: 8750000,
 };
 
-/** 仅在 ?demoLowBalance=1 时使用，方便预览低余额提醒。默认演示余额仍是 ¥128.50。 */
+/** 仅在 ?demoLowBalance=1 时使用，方便预览低余额提醒。默认演示余额仍是 $128.50。 */
 export const demoLowBalanceUser: UserProfile = {
   ...demoUser,
   quota: 1600000,
@@ -42,6 +43,16 @@ export const demoTools: ToolDetection = {
   dshConfigured: false,
 };
 
+export function resolveDemoTools(): ToolDetection {
+  if (!isPreview('disconnected')) return demoTools;
+  return {
+    ...demoTools,
+    nodeInstalled: true,
+    codexConfigured: false,
+    dshConfigured: false,
+  };
+}
+
 export const demoRecharges: RechargeRecord[] = [
   {
     id: 1,
@@ -50,6 +61,7 @@ export const demoRecharges: RechargeRecord[] = [
     method: '支付宝',
     amountUsd: 50,
     status: 'credited',
+    orderId: 'ALI-DEMO-50',
   },
   {
     id: 2,
@@ -58,6 +70,7 @@ export const demoRecharges: RechargeRecord[] = [
     method: '支付宝',
     amountUsd: 20,
     status: 'credited',
+    orderId: 'ALI-DEMO-20',
   },
   {
     id: 3,
@@ -66,46 +79,34 @@ export const demoRecharges: RechargeRecord[] = [
     method: '支付宝',
     amountUsd: 10,
     status: 'pending',
+    orderId: 'ALI-DEMO-10',
   },
 ];
 
 /** 演示预览近 7 天消耗，合计 $4.82，今日 $0.54 */
 export const demoDailyUsageUsd = [0.42, 0.68, 0.55, 0.91, 0.73, 0.99, 0.54];
 
-export const demoLogs: UsageLog[] = [
-  {
-    id: 1,
-    createdAt: Math.floor(Date.now() / 1000) - 3600,
-    modelName: 'gpt-4o',
-    promptTokens: 820,
-    completionTokens: 1460,
-    quota: 185000,
+function demoLogAt(daysAgo: number, amountUsd: number, id: number): UsageLog {
+  const date = new Date();
+  date.setHours(15, 20, 0, 0);
+  date.setDate(date.getDate() - daysAgo);
+  return {
+    id,
+    createdAt: Math.floor(date.getTime() / 1000),
+    modelName: daysAgo === 0 ? 'gpt-4o' : 'deepseek-chat',
+    promptTokens: 360 + id * 70,
+    completionTokens: 640 + id * 80,
+    quota: Math.round(amountUsd * 500000),
     type: 2,
     content: '调用成功',
-  },
-  {
-    id: 2,
-    createdAt: Math.floor(Date.now() / 1000) - 7200,
-    modelName: 'deepseek-chat',
-    promptTokens: 410,
-    completionTokens: 980,
-    quota: 62000,
-    type: 2,
-    content: '调用成功',
-  },
-  {
-    id: 3,
-    createdAt: Math.floor(Date.now() / 1000) - 10800,
-    modelName: 'gpt-4o-mini',
-    promptTokens: 260,
-    completionTokens: 540,
-    quota: 21000,
-    type: 2,
-    content: '调用成功',
-  },
-];
+  };
+}
 
-export function demoDiagnostics(serverUrl: string): DiagnosticItem[] {
+export const demoLogs: UsageLog[] = demoDailyUsageUsd.map((amountUsd, index) =>
+  demoLogAt(demoDailyUsageUsd.length - 1 - index, amountUsd, index + 1),
+);
+
+export function demoDiagnostics(): DiagnosticItem[] {
   return [
     {
       id: 'network',
@@ -113,16 +114,6 @@ export function demoDiagnostics(serverUrl: string): DiagnosticItem[] {
       status: 'green',
       summary: '网络连接正常',
       detail: '演示预览中模拟本机网络检查结果。',
-    },
-    {
-      id: 'backend',
-      title: 'QingBox 后端服务连通性',
-      status: 'yellow',
-      summary: '演示预览未连接真实后端',
-      detail: `当前为演示数据。真实桌面端会检测 ${serverUrl.replace(/\/$/, '')}/api/status。`,
-      actionLabel: '复制服务地址',
-      actionCommand: `${serverUrl.replace(/\/$/, '')}/api/status`,
-      actionKind: 'copy',
     },
     {
       id: 'node',
@@ -136,8 +127,8 @@ export function demoDiagnostics(serverUrl: string): DiagnosticItem[] {
       title: 'Codex 与 DeepSeek Harness 安装及配置',
       status: 'yellow',
       summary: 'Codex 已接入，DeepSeek Harness 待写入配置',
-      detail: '演示数据用于展示工具中心状态，不会改写本机文件。',
-      actionLabel: '前往工具中心',
+      detail: '演示数据用于展示工具连接状态，不会改写本机文件。',
+      actionLabel: '前往工具',
       actionKind: 'tools',
     },
     {

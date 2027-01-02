@@ -57,7 +57,7 @@ export function RuntimeHealthBar({
   }
 
   return (
-    <div ref={rootRef} className="relative mb-4 rounded-2xl border border-line bg-card px-4 py-3 shadow-card">
+    <div ref={rootRef} className="surface relative mb-4 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-1 text-[12px] font-medium text-ink">运行环境体检</div>
         {groups.map((group) => (
@@ -67,13 +67,13 @@ export function RuntimeHealthBar({
             onClick={() => setOpenId((current) => (group.ready ? null : current === group.id ? null : group.id))}
             className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] transition ${
               group.ready
-                ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
                 : 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300'
             }`}
           >
             {group.ready ? <Check size={13} strokeWidth={2.4} /> : <AlertTriangle size={13} strokeWidth={2.2} />}
             <span className="font-medium">{group.label}</span>
-            <span className="text-[11px] opacity-80">{group.ready ? group.version ?? '已就绪' : '未安装'}</span>
+            <span className="text-[11px]">{group.ready ? group.version ?? '已就绪' : '未安装'}</span>
           </button>
         ))}
         <button

@@ -16,10 +16,9 @@ pub struct DiagnosticItem {
     pub action_kind: Option<String>,
 }
 
-pub async fn run(server_url: &str, quota: Option<i64>) -> Vec<DiagnosticItem> {
+pub async fn run(quota: Option<i64>) -> Vec<DiagnosticItem> {
     let mut items = Vec::new();
     items.push(check_network().await);
-    items.push(check_backend(server_url).await);
     items.push(check_node());
     items.push(check_tools());
     items.push(check_quota(quota));
@@ -43,7 +42,7 @@ async fn check_network() -> DiagnosticItem {
             title: "本机网络连通性".into(),
             status: "yellow".into(),
             summary: "网络可用，但公共站点响应异常".into(),
-            detail: format!("探测返回状态码 {}。请检查代理或防火墙设置。", resp.status),
+            detail: format!("探测返回状态码 {}。请检查网络或防火墙设置。", resp.status),
             action_label: Some("复制排查命令".into()),
             action_command: Some("ping www.baidu.com".into()),
             action_kind: Some("copy".into()),
@@ -53,46 +52,9 @@ async fn check_network() -> DiagnosticItem {
             title: "本机网络连通性".into(),
             status: "red".into(),
             summary: "当前无法访问公共网络".into(),
-            detail: format!("{err}。请检查网线、Wi-Fi 或系统代理后再试。"),
+            detail: format!("{err}。请检查网线、Wi-Fi 或网络设置后再试。"),
             action_label: Some("复制排查命令".into()),
             action_command: Some("ping www.baidu.com".into()),
-            action_kind: Some("copy".into()),
-        },
-    }
-}
-
-async fn check_backend(server_url: &str) -> DiagnosticItem {
-    let base = server_url.trim().trim_end_matches('/');
-    let url = format!("{base}/api/status");
-    match http_client::ping(&url).await {
-        Ok(resp) if resp.ok => DiagnosticItem {
-            id: "backend".into(),
-            title: "QingBox 后端服务连通性".into(),
-            status: "green".into(),
-            summary: "后端服务连接正常".into(),
-            detail: format!("已成功访问 {url}。"),
-            action_label: None,
-            action_command: None,
-            action_kind: None,
-        },
-        Ok(resp) => DiagnosticItem {
-            id: "backend".into(),
-            title: "QingBox 后端服务连通性".into(),
-            status: "yellow".into(),
-            summary: "后端有响应，但状态不是成功".into(),
-            detail: format!("{url} 返回状态码 {}。请确认服务已启动且地址填写正确。", resp.status),
-            action_label: Some("复制服务地址".into()),
-            action_command: Some(url),
-            action_kind: Some("copy".into()),
-        },
-        Err(err) => DiagnosticItem {
-            id: "backend".into(),
-            title: "QingBox 后端服务连通性".into(),
-            status: "red".into(),
-            summary: "无法连接到 QingBox 后端".into(),
-            detail: format!("{err}。请确认本地 qingbox-api 已启动，或检查服务器地址。"),
-            action_label: Some("复制服务地址".into()),
-            action_command: Some(url),
             action_kind: Some("copy".into()),
         },
     }
@@ -164,7 +126,7 @@ fn check_tools() -> DiagnosticItem {
             status: "yellow".into(),
             summary: "部分工具尚未安装或尚未接入".into(),
             detail: tool_detail(&detected),
-            action_label: Some("前往工具中心".into()),
+            action_label: Some("前往工具".into()),
             action_command: None,
             action_kind: Some("tools".into()),
         }
@@ -174,8 +136,8 @@ fn check_tools() -> DiagnosticItem {
             title: "Codex 与 DeepSeek Harness 安装及配置".into(),
             status: "red".into(),
             summary: "尚未检测到官方工具".into(),
-            detail: "请先在工具中心安装 Codex 或 DeepSeek Harness，再执行一键接入。".into(),
-            action_label: Some("前往工具中心".into()),
+            detail: "请先在「工具」中安装 Codex 或 DeepSeek Harness，再完成连接。".into(),
+            action_label: Some("前往工具".into()),
             action_command: None,
             action_kind: Some("tools".into()),
         }
@@ -211,8 +173,8 @@ fn check_quota(quota: Option<i64>) -> DiagnosticItem {
             title: "当前账号余额状态".into(),
             status: "red".into(),
             summary: "账号余额不足".into(),
-            detail: "请前往「账户与充值」选择金额，并使用支付宝完成充值。".into(),
-            action_label: Some("前往账户与充值".into()),
+            detail: "请前往「账户」选择金额，并使用支付宝完成充值。".into(),
+            action_label: Some("前往账户".into()),
             action_command: None,
             action_kind: Some("account".into()),
         },
@@ -222,7 +184,7 @@ fn check_quota(quota: Option<i64>) -> DiagnosticItem {
             status: "yellow".into(),
             summary: "尚未同步到账号余额".into(),
             detail: "请先登录 QingBox 账号，或在演示预览中查看示例余额。".into(),
-            action_label: Some("前往账户与充值".into()),
+            action_label: Some("前往账户".into()),
             action_command: None,
             action_kind: Some("account".into()),
         },

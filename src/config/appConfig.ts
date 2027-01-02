@@ -17,23 +17,24 @@ export const appConfig = {
   routes: [
     {
       id: 'line-1',
-      name: '线路 1',
-      label: '主线路',
-      description: '默认优选节点',
+      name: '默认连接',
+      label: '常用',
+      description: '日常使用的账户服务地址',
       url: 'http://localhost:3000',
     },
     {
       id: 'line-2',
-      name: '线路 2',
-      label: '备用线路',
-      description: '高可用备用节点',
+      name: '备用连接',
+      label: '备用',
+      description: '默认连接不可用时使用的账户服务地址',
       url: 'http://localhost:3000',
     },
   ],
 
   /** New API 额度换算：默认 500000 额度 = 1 美元，可按实际站点调整 */
   quotaPerUnit: 500000,
-  quotaUnitLabel: '美元',
+  quotaUnitLabel: 'USD',
+  currencyCode: 'USD',
 
   /** 余额低于该金额（元）时，显示低余额提醒并引导支付宝充值 */
   lowBalanceThreshold: 5,
@@ -49,10 +50,27 @@ export const appConfig = {
     wechat: '邮件联系后提供',
     email: 'support@qydw.men',
     rechargeGuide: '选择充值金额后，使用支付宝完成付款。支付成功后余额会自动刷新。',
+    creditTime: '支付成功后，余额通常会立即到账。如遇延迟，请先刷新订单状态。',
+    refundPolicy: '充值到账后，已消耗的额度无法退回。未使用余额如需退款，请联系客服并提供订单号。',
+    delayedPayment: '如果支付失败或长时间未到账，请先刷新订单状态。仍未到账时，请联系客服并提供订单号。',
   },
 
-  /** 充值金额选项，单位为美元，可按实际售卖方案修改 */
-  rechargeAmounts: [10, 20, 50, 100, 220, 500, 1000],
+  /**
+   * 充值档位。payCny 为支付宝支付金额（人民币），creditUsd 为到账金额（账户美元余额）。
+   * 赠送金额 = creditUsd - payCny；为 0 时不展示赠送标签。
+   */
+  rechargeTiers: [
+    { payCny: 50, creditUsd: 50 },
+    { payCny: 100, creditUsd: 100 },
+    { payCny: 200, creditUsd: 220 },
+    { payCny: 500, creditUsd: 560 },
+    { payCny: 1000, creditUsd: 1150 },
+    { payCny: 2000, creditUsd: 2360 },
+    { payCny: 5000, creditUsd: 6000 },
+  ],
+  rechargeCustomMin: 1,
+  rechargeCustomMax: 5000,
+  rechargeFeeAmount: 0,
 
   /** 当前仅开放支付宝 */
   paymentMethods: [

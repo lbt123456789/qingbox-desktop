@@ -1,4 +1,8 @@
-export type PageId = 'dashboard' | 'tools' | 'plugins' | 'materials' | 'account' | 'diagnostics';
+export type PageId = 'dashboard' | 'tools' | 'account' | 'help';
+
+export type ToolsSection = 'connect' | 'plugins';
+
+export type AccountSection = 'usage' | 'help';
 
 export type SessionMode = 'live' | 'demo';
 
@@ -25,22 +29,27 @@ export interface ApiTokenInfo {
   status: number;
 }
 
+export type PaymentStatus = 'paying' | 'credited' | 'failed' | 'pending' | 'canceled';
+
 export interface RechargeRecord {
   id: number;
   createdAt: number;
   typeLabel: string;
   method: string;
   amountUsd: number;
-  status: 'credited' | 'pending';
+  payCny?: number;
+  status: PaymentStatus;
+  orderId?: string;
 }
 
 export interface AlipayOrder {
   orderId: string;
   recordId: number;
   amountUsd: number;
+  payCny?: number;
   payUrl?: string;
   simulated: boolean;
-  status: 'pending' | 'credited';
+  status: PaymentStatus;
 }
 
 export interface UsageLog {

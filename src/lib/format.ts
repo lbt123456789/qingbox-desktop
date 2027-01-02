@@ -5,12 +5,29 @@ export function quotaAmount(quota: number): number {
 }
 
 export function formatQuota(quota: number): string {
-  const amount = quotaAmount(quota);
-  return `$${amount.toFixed(2)}`;
+  return formatAccountMoney(quotaAmount(quota));
+}
+
+export function formatAccountMoney(amount: number, digits = 2): string {
+  return `$${amount.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`;
+}
+
+export function currencyLabel(): string {
+  return `${appConfig.currencyCode} ($)`;
 }
 
 export function formatCny(quota: number): string {
-  return `¥${quotaAmount(quota).toFixed(2)}`;
+  return formatCnyAmount(quotaAmount(quota));
+}
+
+export function formatCnyAmount(amount: number, digits = 2): string {
+  return `¥${amount.toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`;
 }
 
 export function isLowBalance(quota: number): boolean {
@@ -18,10 +35,7 @@ export function isLowBalance(quota: number): boolean {
 }
 
 export function formatUsd(amount: number, digits = 2): string {
-  return `$${amount.toLocaleString('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })}`;
+  return formatAccountMoney(amount, digits);
 }
 
 export function quotaFromUsd(amount: number): number {
