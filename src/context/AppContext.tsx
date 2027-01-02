@@ -79,7 +79,7 @@ interface AppContextValue {
   register: (payload: {
     username: string;
     password: string;
-    email?: string;
+    email: string;
     verificationCode?: string;
   }) => Promise<void>;
   sendCode: (email: string) => Promise<void>;
@@ -319,18 +319,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (payload: {
       username: string;
       password: string;
-      email?: string;
+      email: string;
       verificationCode?: string;
     }) => {
       await api.register(serverUrl, {
         username: payload.username,
         password: payload.password,
-        email: payload.email,
+        email: payload.email.trim(),
         verification_code: payload.verificationCode,
       });
-      showToast('注册成功，请使用新账号登录', 'success');
+      try {
+        const result = await api.login(serverUrl, payload.username, payload.password);
+        const next: AuthSession = {
+          mode: 'live',
+          serverUrl,
+          token: result.token,
+          userId: result.user.id,
+        };
+        persistSession(next);
+        setUser(result.user);
+        setBackendOnline(true);
+        setPage('dashboard');
+        showToast('注册成功', 'success');
+      } catch {
+        showToast('注册成功，请登录', 'success');
+      }
     },
-    [serverUrl, showToast],
+    [persistSession, serverUrl, showToast],
   );
 
   const sendCode = useCallback(

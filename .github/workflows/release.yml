@@ -49,6 +49,9 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Ad-hoc seal the .app on macOS so Apple Silicon Gatekeeper does not
+          # treat a quarantined download as "damaged". "-" is Tauri's ad-hoc identity.
+          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-latest' && '-' || '' }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('draft-{0}', github.run_number) }}
           releaseName: ${{ github.ref_type == 'tag' && format('QingBox {0}', github.ref_name) || format('QingBox draft {0}', github.run_number) }}
@@ -60,3 +63,24 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}
+
+      - name: Verify macOS bundle signature
+        if: matrix.platform == 'macos-latest'
+        run: |
+          APP="src-tauri/target/${{ matrix.target }}/release/bundle/macos/QingBox.app"
+          if [ ! -d "$APP" ]; then
+            echo "Built app bundle not found: $APP"
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          INFO="$(codesign -dv --verbose=4 "$APP" 2>&1)"
+          echo "$INFO"
+          echo "$INFO" | grep -E "Signature|Info\.plist|Sealed Resources"
+          if echo "$INFO" | grep -q "Info.plist=not bound"; then
+            echo "macOS bundle Info.plist is not bound; Gatekeeper will treat the app as damaged."
+            exit 1
+          fi
+          if echo "$INFO" | grep -q "Sealed Resources=none"; then
+            echo "macOS bundle resources are not sealed; Gatekeeper will treat the app as damaged."
+            exit 1
+          fi
