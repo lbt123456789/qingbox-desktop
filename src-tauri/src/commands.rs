@@ -49,8 +49,8 @@ pub fn start_dsh_web() -> Result<ActionResult, String> {
 }
 
 #[tauri::command]
-pub async fn run_diagnostics(server_url: String, quota: Option<i64>) -> Vec<DiagnosticItem> {
-    diagnostics::run(&server_url, quota).await
+pub async fn run_diagnostics(quota: Option<i64>) -> Vec<DiagnosticItem> {
+    diagnostics::run(quota).await
 }
 
 #[tauri::command]

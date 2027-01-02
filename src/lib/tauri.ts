@@ -53,11 +53,8 @@ export async function startDshWebNative(): Promise<ActionResult> {
   return invokeCommand<ActionResult>('start_dsh_web');
 }
 
-export async function runDiagnosticsNative(
-  serverUrl: string,
-  quota: number | null,
-): Promise<DiagnosticItem[]> {
-  return invokeCommand<DiagnosticItem[]>('run_diagnostics', { serverUrl, quota });
+export async function runDiagnosticsNative(quota: number | null): Promise<DiagnosticItem[]> {
+  return invokeCommand<DiagnosticItem[]>('run_diagnostics', { quota });
 }
 
 export async function checkBackendNative(serverUrl: string): Promise<{ ok: boolean; status: number }> {

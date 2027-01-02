@@ -3,7 +3,6 @@ import {
   Copy,
   Globe,
   HardDrive,
-  Server,
   ShieldAlert,
   Wallet,
   Wrench,
@@ -41,7 +40,6 @@ const PROMPTS = [
 
 const PENDING: DiagnosticItem[] = [
   { id: 'network', title: '本机网络连通性', status: 'yellow', summary: '待检查', detail: '' },
-  { id: 'backend', title: 'QingBox 后端服务连通性', status: 'yellow', summary: '待检查', detail: '' },
   { id: 'node', title: 'Node.js / npm 环境检测', status: 'yellow', summary: '待检查', detail: '' },
   { id: 'tools', title: 'Codex 与 DeepSeek Harness', status: 'yellow', summary: '待检查', detail: '' },
   { id: 'quota', title: '当前账号余额状态', status: 'yellow', summary: '待检查', detail: '' },
@@ -49,14 +47,13 @@ const PENDING: DiagnosticItem[] = [
 
 const ICONS = {
   network: Globe,
-  backend: Server,
   node: HardDrive,
   tools: Wrench,
   quota: Wallet,
 } as const;
 
 export function DiagnosticsPage() {
-  const { serverUrl, user, session, setPage, showToast } = useApp();
+  const { user, session, setPage, showToast } = useApp();
   const [items, setItems] = useState<DiagnosticItem[]>([]);
   const [running, setRunning] = useState(false);
   const rows = items.length > 0 ? items : PENDING;
@@ -72,9 +69,9 @@ export function DiagnosticsPage() {
     setRunning(true);
     try {
       if (session?.mode === 'demo' || !isTauriRuntime()) {
-        setItems(demoDiagnostics(serverUrl));
+        setItems(demoDiagnostics());
       } else {
-        setItems(await runDiagnosticsNative(serverUrl, user?.quota ?? null));
+        setItems(await runDiagnosticsNative(user?.quota ?? null));
       }
     } catch (error) {
       showToast(error instanceof Error ? error.message : '体检失败', 'error');

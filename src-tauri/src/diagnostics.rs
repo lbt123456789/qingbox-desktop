@@ -16,10 +16,9 @@ pub struct DiagnosticItem {
     pub action_kind: Option<String>,
 }
 
-pub async fn run(server_url: &str, quota: Option<i64>) -> Vec<DiagnosticItem> {
+pub async fn run(quota: Option<i64>) -> Vec<DiagnosticItem> {
     let mut items = Vec::new();
     items.push(check_network().await);
-    items.push(check_backend(server_url).await);
     items.push(check_node());
     items.push(check_tools());
     items.push(check_quota(quota));
@@ -56,43 +55,6 @@ async fn check_network() -> DiagnosticItem {
             detail: format!("{err}。请检查网线、Wi-Fi 或系统代理后再试。"),
             action_label: Some("复制排查命令".into()),
             action_command: Some("ping www.baidu.com".into()),
-            action_kind: Some("copy".into()),
-        },
-    }
-}
-
-async fn check_backend(server_url: &str) -> DiagnosticItem {
-    let base = server_url.trim().trim_end_matches('/');
-    let url = format!("{base}/api/status");
-    match http_client::ping(&url).await {
-        Ok(resp) if resp.ok => DiagnosticItem {
-            id: "backend".into(),
-            title: "QingBox 后端服务连通性".into(),
-            status: "green".into(),
-            summary: "后端服务连接正常".into(),
-            detail: format!("已成功访问 {url}。"),
-            action_label: None,
-            action_command: None,
-            action_kind: None,
-        },
-        Ok(resp) => DiagnosticItem {
-            id: "backend".into(),
-            title: "QingBox 后端服务连通性".into(),
-            status: "yellow".into(),
-            summary: "后端有响应，但状态不是成功".into(),
-            detail: format!("{url} 返回状态码 {}。请确认服务已启动且地址填写正确。", resp.status),
-            action_label: Some("复制服务地址".into()),
-            action_command: Some(url),
-            action_kind: Some("copy".into()),
-        },
-        Err(err) => DiagnosticItem {
-            id: "backend".into(),
-            title: "QingBox 后端服务连通性".into(),
-            status: "red".into(),
-            summary: "无法连接到 QingBox 后端".into(),
-            detail: format!("{err}。请确认本地 qingbox-api 已启动，或检查服务器地址。"),
-            action_label: Some("复制服务地址".into()),
-            action_command: Some(url),
             action_kind: Some("copy".into()),
         },
     }

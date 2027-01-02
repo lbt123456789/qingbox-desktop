@@ -105,7 +105,7 @@ export const demoLogs: UsageLog[] = [
   },
 ];
 
-export function demoDiagnostics(serverUrl: string): DiagnosticItem[] {
+export function demoDiagnostics(): DiagnosticItem[] {
   return [
     {
       id: 'network',
@@ -113,16 +113,6 @@ export function demoDiagnostics(serverUrl: string): DiagnosticItem[] {
       status: 'green',
       summary: '网络连接正常',
       detail: '演示预览中模拟本机网络检查结果。',
-    },
-    {
-      id: 'backend',
-      title: 'QingBox 后端服务连通性',
-      status: 'yellow',
-      summary: '演示预览未连接真实后端',
-      detail: `当前为演示数据。真实桌面端会检测 ${serverUrl.replace(/\/$/, '')}/api/status。`,
-      actionLabel: '复制服务地址',
-      actionCommand: `${serverUrl.replace(/\/$/, '')}/api/status`,
-      actionKind: 'copy',
     },
     {
       id: 'node',
