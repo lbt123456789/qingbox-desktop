@@ -1,7 +1,7 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { CodexBadge, DshBadge } from '../components/ToolIcons';
 import { useApp } from '../context/AppContext';
+import { toFriendlyError } from '../lib/errors';
 import { formatQuota, formatUsd } from '../lib/format';
 import { resolveReadiness } from '../lib/readiness';
 import { isTauriRuntime, launchToolNative, startDshWebNative } from '../lib/tauri';
@@ -16,6 +16,12 @@ function greetingPrefix(date = new Date()): string {
   return '晚上好';
 }
 
+function toolStatus(connected: boolean, installed: boolean): { label: string; tone: string } {
+  if (connected) return { label: '可用', tone: 'bg-emerald-500' };
+  if (installed) return { label: '已安装未连接', tone: 'bg-amber-500' };
+  return { label: '暂不可用', tone: 'bg-faint' };
+}
+
 export function DashboardPage() {
   const { user, todayUsage, tools, session, logs, setPage, showToast, authIssue, reconnectAccount, refreshAccount } = useApp();
   const readiness = resolveReadiness(tools);
@@ -23,17 +29,19 @@ export function DashboardPage() {
   const displayName = user?.displayName || user?.username || '朋友';
   const hasUsage = logs.length > 0 || todayUsage > 0;
   const needsReconnect = Boolean(authIssue);
-  const statusLabel = needsReconnect ? '需要重新连接账户' : readiness.statusLabel;
-  const statusTone = needsReconnect ? 'warn' : readiness.statusTone;
+  const statusLabel = needsReconnect ? '需要重新连接账户' : readiness.connected ? '可用' : '尚未连接工具';
+  const statusTone = needsReconnect ? 'warn' : readiness.connected ? 'ok' : 'warn';
   const primaryLabel = needsReconnect ? '重新连接' : readiness.primaryLabel;
   const subtitle = needsReconnect
     ? `${greetingPrefix()}，${displayName}。请先重新连接账户，再继续使用。`
     : readiness.connected
-      ? `${greetingPrefix()}，${displayName}。工具已连接，可以直接打开使用。`
+      ? `${greetingPrefix()}，${displayName}。工具已可用，可以直接打开。`
       : `${greetingPrefix()}，${displayName}。先连接工具，再开始使用。`;
 
   const weekUsage = useMemo<DayUsage[]>(() => buildWeekUsage(logs, todayUsage), [logs, todayUsage]);
   const weekTotal = weekTotalUsd(weekUsage);
+  const codex = toolStatus(Boolean(tools?.codexConfigured), Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled));
+  const dsh = toolStatus(Boolean(tools?.dshConfigured), Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled));
 
   async function runPrimaryAction() {
     if (needsReconnect) {
@@ -57,29 +65,30 @@ export function DashboardPage() {
             : await startDshWebNative();
       showToast(result.message, 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '打开工具失败', 'error');
+      showToast(toFriendlyError(error, '打开工具失败，请稍后重试。').message, 'error');
     }
   }
 
   return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-semibold tracking-tight text-ink">工作台</h1>
-          <p className="mt-1 text-[13px] text-muted">{subtitle}</p>
+    <div className="max-w-4xl">
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-5">
+        <div className="min-w-0">
+          <div className="text-[12px] text-muted">工作台</div>
+          <h1 className="mt-1 text-[22px] font-semibold tracking-tight text-ink">{primaryLabel}</h1>
+          <p className="mt-1.5 text-[13px] leading-6 text-muted">{subtitle}</p>
+          <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-medium text-ink">
+            <span className={`h-1.5 w-1.5 rounded-full ${statusTone === 'ok' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            {statusLabel}
+          </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              statusTone === 'ok' ? 'bg-emerald-500' : statusTone === 'warn' ? 'bg-amber-500' : 'bg-faint'
-            }`}
-          />
-          {statusLabel}
-        </span>
+        <button type="button" className="btn-primary h-10 px-4" onClick={() => void runPrimaryAction()}>
+          {primaryLabel}
+          <ArrowRight size={15} />
+        </button>
       </div>
 
       {authIssue ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-amber-500/25 bg-amber-500/10 px-0 py-3">
           <p className="text-[13px] text-ink">{authIssue}</p>
           <div className="flex gap-2">
             <button type="button" className="btn-secondary h-8" onClick={() => void refreshAccount()}>
@@ -92,8 +101,8 @@ export function DashboardPage() {
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-line bg-card p-5">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <section className="border-t border-line py-5">
+        <div className="flex flex-wrap items-end gap-8">
           <div>
             <div className="text-[12px] text-muted">余额</div>
             <div className="tabular mt-1 text-[28px] font-semibold tracking-tight text-ink">
@@ -102,86 +111,52 @@ export function DashboardPage() {
           </div>
           <div>
             <div className="text-[12px] text-muted">今日用量</div>
-            <div className="tabular mt-1 text-[28px] font-semibold tracking-tight text-ink">{formatQuota(todayUsage)}</div>
+            <div className="tabular mt-1 text-[20px] font-semibold tracking-tight text-ink">{formatQuota(todayUsage)}</div>
           </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-primary h-10 px-4" onClick={() => void runPrimaryAction()}>
-            {primaryLabel}
-            <ArrowRight size={15} />
+          <button type="button" className="btn-ghost ml-auto" onClick={() => setPage('account')}>
+            账户与充值
           </button>
-          <button type="button" className="btn-secondary h-10" onClick={() => setPage('tools')}>
+        </div>
+      </section>
+
+      {hasUsage ? (
+        <section className="border-t border-line py-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-[13px] font-medium text-ink">近 7 天用量</h2>
+            <div className="tabular text-[13px] font-medium text-ink">{formatUsd(weekTotal)}</div>
+          </div>
+          <UsageBars days={weekUsage} />
+        </section>
+      ) : (
+        <section className="border-t border-line py-5">
+          <h2 className="text-[13px] font-medium text-ink">近 7 天用量</h2>
+          <p className="mt-2 text-[13px] text-muted">还没有用量记录。完成第一次调用后，这里会显示每日消耗。</p>
+        </section>
+      )}
+
+      <section className="border-t border-line py-5">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-[13px] font-medium text-ink">工具状态</h2>
+          <button type="button" className="btn-ghost" onClick={() => setPage('tools')}>
             管理工具
           </button>
-          <button type="button" className="btn-secondary h-10" onClick={() => setPage('account')}>
-            账户与用量
-          </button>
         </div>
-      </section>
-
-      <section className="mt-4 rounded-xl border border-line bg-card p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-[14px] font-medium text-ink">近 7 天用量</h2>
-          {hasUsage ? <div className="tabular text-[13px] font-medium text-ink">{formatUsd(weekTotal)}</div> : null}
-        </div>
-        {hasUsage ? (
-          <UsageBars days={weekUsage} />
-        ) : (
-          <div className="rounded-lg border border-dashed border-line bg-canvas px-4 py-8 text-center text-[13px] text-muted">
-            还没有用量记录。完成第一次调用后，这里会显示每日消耗。
-          </div>
-        )}
-      </section>
-
-      <section className="mt-4 rounded-xl border border-line bg-card p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[14px] font-medium text-ink">工具连接</h2>
-          <button type="button" className="btn-ghost" onClick={() => setPage('tools')}>
-            查看全部
-          </button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ToolStatusRow
-            icon={<CodexBadge size={36} />}
-            title="Codex"
-            connected={Boolean(tools?.codexConfigured)}
-            installed={Boolean(tools?.codexCliInstalled || tools?.codexDesktopInstalled)}
-          />
-          <ToolStatusRow
-            icon={<DshBadge size={36} />}
-            title="DeepSeek Harness"
-            connected={Boolean(tools?.dshConfigured)}
-            installed={Boolean(tools?.dshInstalled || tools?.dshDesktopInstalled)}
-          />
+        <div className="divide-y divide-line">
+          <ToolStatusRow title="Codex" status={codex} />
+          <ToolStatusRow title="DeepSeek Harness" status={dsh} />
         </div>
       </section>
     </div>
   );
 }
 
-function ToolStatusRow({
-  icon,
-  title,
-  connected,
-  installed,
-}: {
-  icon: ReactNode;
-  title: string;
-  connected: boolean;
-  installed: boolean;
-}) {
-  const label = connected ? '已连接' : installed ? '已安装，待连接' : '未安装';
-  const tone = connected ? 'bg-emerald-500' : installed ? 'bg-amber-500' : 'bg-faint';
+function ToolStatusRow({ title, status }: { title: string; status: { label: string; tone: string } }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-line bg-canvas px-3 py-3">
-      {icon}
-      <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium text-ink">{title}</div>
-        <div className="mt-0.5 inline-flex items-center gap-1.5 text-[12px] text-muted">
-          <span className={`h-1.5 w-1.5 rounded-full ${tone}`} />
-          {label}
-        </div>
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <div className="text-[13px] text-ink">{title}</div>
+      <div className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+        <span className={`h-1.5 w-1.5 rounded-full ${status.tone}`} />
+        {status.label}
       </div>
     </div>
   );
@@ -190,13 +165,13 @@ function ToolStatusRow({
 function UsageBars({ days }: { days: DayUsage[] }) {
   const max = Math.max(...days.map((day) => day.amountUsd), 0.01);
   return (
-    <div className="flex h-[120px] items-end gap-2">
+    <div className="flex h-[88px] items-end gap-2">
       {days.map((day) => {
-        const height = Math.max(8, Math.round((day.amountUsd / max) * 96));
+        const height = Math.max(6, Math.round((day.amountUsd / max) * 68));
         return (
           <div key={day.key} className="flex min-w-0 flex-1 flex-col items-center justify-end">
             <div
-              className={`w-full max-w-[28px] rounded-t-md ${day.isToday ? 'bg-accent' : 'bg-slate-300 dark:bg-white/20'}`}
+              className={`w-full max-w-[22px] rounded-t-sm ${day.isToday ? 'bg-accent' : 'bg-slate-300 dark:bg-white/20'}`}
               style={{ height }}
               title={`${day.label}`}
             />

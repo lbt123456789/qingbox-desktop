@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -141,6 +142,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return initialRoutes.find((route) => route.id === stored)?.url || initialRoutes[0]?.url || appConfig.defaultServerUrl;
   });
   const tauriAvailable = isTauriRuntime();
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const openPlugin = useCallback((pluginId: string) => {
     setPage('tools');
@@ -227,7 +230,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setTools(await detectToolsNative());
+      const detected = await detectToolsNative();
+      if (sessionRef.current && session?.token && sessionRef.current.token !== session.token) return;
+      setTools(detected);
     } catch (error) {
       showToast(toFriendlyError(error, '工具检测失败，请稍后重试。').message, 'error');
     }
@@ -250,6 +255,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         api.fetchLogs(session),
         api.fetchTodayUsage(session).catch(() => 0),
       ]);
+      if (sessionRef.current?.token !== session.token) return;
       setLogs(nextLogs);
       setTodayUsage(usage);
     } catch (error) {
@@ -266,7 +272,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setRecharges(await api.fetchTopUps(session));
+      const next = await api.fetchTopUps(session);
+      if (sessionRef.current?.token !== session.token) return;
+      setRecharges(next);
     } catch (error) {
       const friendly = toFriendlyError(error, '读取充值记录失败，请稍后重试。');
       if (friendly.kind === 'auth') setAuthIssue(friendly.message);
@@ -290,6 +298,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     try {
       const profile = await api.fetchSelf(session);
+      if (sessionRef.current?.token !== session.token) return;
       setUser(profile);
       setBackendOnline(true);
       setAuthIssue(null);

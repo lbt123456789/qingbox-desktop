@@ -224,8 +224,11 @@ export function requiredConfigFields(plugin: CapabilityPlugin): PluginConfigFiel
 
 export function isPluginConfigured(plugin: CapabilityPlugin, env: Record<string, string> = {}): boolean {
   const required = requiredConfigFields(plugin);
-  if (required.length === 0) return true;
-  return required.every((field) => Boolean(env[field.key]?.trim()));
+  const requiredEnv = plugin.envFields ?? [];
+  return (
+    required.every((field) => Boolean(env[field.key]?.trim())) &&
+    requiredEnv.every((field) => Boolean(env[field.key]?.trim()))
+  );
 }
 
 export function resolvePluginCommand(plugin: CapabilityPlugin, env: Record<string, string> = {}): {

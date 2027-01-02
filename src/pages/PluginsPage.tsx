@@ -105,8 +105,10 @@ export function PluginsPanel() {
       return;
     }
     const env = envMap[plugin.id] ?? {};
-    if (enabled && plugin.configFields?.length && !isPluginConfigured(plugin, env)) {
-      openConfig(plugin, true);
+    if (enabled && !isPluginConfigured(plugin, env)) {
+      if (plugin.configFields?.length) openConfig(plugin, true);
+      else setDetail(plugin);
+      showToast(`请先完成「${plugin.name}」的必要配置`, 'error');
       return;
     }
     setBusyId(plugin.id);
@@ -204,7 +206,7 @@ export function PluginsPanel() {
           const missingGroup = missingRuntime(plugin);
           const missing = missingRuntimeLabel(plugin);
           const blocked = Boolean(missing);
-          const needsConfig = Boolean(plugin.configFields?.length && !configured);
+          const needsConfig = !configured;
           return (
             <article key={plugin.id} className="rounded-xl border border-line bg-card p-4">
               <div className="flex items-start gap-3">
@@ -273,7 +275,7 @@ export function PluginsPanel() {
                   ) : null}
                   {needsConfig && !missing ? (
                     <div className="mt-3 rounded-lg border border-line bg-canvas px-3 py-2 text-[12px] leading-5 text-muted">
-                      开启前需要先填写该插件的必要参数。
+                      开启前需要先完成该插件的必要配置。
                     </div>
                   ) : null}
                   <div className="mt-3 flex flex-wrap items-center gap-2">

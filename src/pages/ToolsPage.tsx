@@ -120,7 +120,7 @@ export function ToolsPage() {
               title="Codex"
               desc="官方 CLI 与桌面版。连接后会写入本机配置，并保留原文件备份。"
               status={tools?.codexConfigured ? 'green' : codexInstalled ? 'yellow' : 'slate'}
-              statusLabel={tools?.codexConfigured ? '已连接' : codexInstalled ? '已安装，待连接' : '未安装'}
+              statusLabel={tools?.codexConfigured ? '可用' : codexInstalled ? '已安装未连接' : '暂不可用'}
               meta={`${tools?.codexCliInstalled ? tools.codexCliVersion || 'CLI 已安装' : 'CLI 未检测到'} · ${
                 tools?.codexDesktopInstalled ? '桌面版已安装' : '桌面版未检测到'
               }`}
@@ -194,7 +194,7 @@ export function ToolsPage() {
               title="DeepSeek Harness"
               desc="官方 Harness 工具，支持桌面版与本地网页界面。"
               status={tools?.dshConfigured ? 'green' : dshInstalled ? 'yellow' : 'slate'}
-              statusLabel={tools?.dshConfigured ? '已连接' : dshInstalled ? '已安装，待连接' : '未安装'}
+              statusLabel={tools?.dshConfigured ? '可用' : dshInstalled ? '已安装未连接' : '暂不可用'}
               meta={`${tools?.nodeInstalled ? tools.nodeVersion || 'Node.js 已安装' : 'Node.js 未检测到'} · ${
                 dshInstalled ? 'Harness 已安装' : 'Harness 未检测到'
               }`}
@@ -269,13 +269,13 @@ export function ToolsPage() {
             />
           </div>
 
-          <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3">
-            <ClaudeBadge size={32} />
+          <div className="mt-3 flex items-center gap-3 px-1 py-2 opacity-70">
+            <ClaudeBadge size={28} />
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-medium text-ink">Claude Code</div>
-              <div className="text-[12px] text-muted">后续版本将提供安装指引与连接步骤。</div>
+              <div className="text-[13px] text-muted">Claude Code</div>
+              <div className="text-[12px] text-faint">当前版本暂不可用。</div>
             </div>
-            <StatusBadge status="slate" label="即将支持" />
+            <StatusBadge status="slate" label="暂不可用" />
           </div>
 
           <details className="mt-4 rounded-xl border border-line bg-card px-4 py-3">
