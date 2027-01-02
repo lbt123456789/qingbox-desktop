@@ -17,16 +17,16 @@ export const appConfig = {
   routes: [
     {
       id: 'line-1',
-      name: '线路 1',
-      label: '主线路',
-      description: '默认优选节点',
+      name: '默认连接',
+      label: '常用',
+      description: '日常使用的账户服务地址',
       url: 'http://localhost:3000',
     },
     {
       id: 'line-2',
-      name: '线路 2',
-      label: '备用线路',
-      description: '高可用备用节点',
+      name: '备用连接',
+      label: '备用',
+      description: '默认连接不可用时使用的账户服务地址',
       url: 'http://localhost:3000',
     },
   ],

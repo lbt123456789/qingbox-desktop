@@ -73,20 +73,22 @@ async function requestEnvelope<T>(
       status = response.status;
       raw = await response.text();
     }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '网络请求失败';
-    throw new ApiError(`无法连接服务器：${message}`);
+  } catch {
+    throw new ApiError('暂时无法连接账户服务，请检查网络后重试。');
   }
 
   let parsed: NewApiEnvelope<T> | null = null;
   try {
     parsed = raw ? (JSON.parse(raw) as NewApiEnvelope<T>) : null;
   } catch {
-    throw new ApiError(status >= 400 ? `服务器返回异常（${status}）` : '服务器返回了无法解析的内容');
+    throw new ApiError(status >= 400 ? '账户服务暂时无法完成这次请求，请稍后重试。' : '账户服务返回了无法识别的内容，请稍后重试。');
   }
 
   if (!parsed) {
-    throw new ApiError('服务器没有返回内容');
+    throw new ApiError('账户服务没有返回内容，请稍后重试。');
+  }
+  if (status === 401 || status === 403) {
+    throw new ApiError('登录状态已失效，请重新连接账户后再试。');
   }
   if (!parsed.success) {
     throw new ApiError(parsed.message || '请求未成功');

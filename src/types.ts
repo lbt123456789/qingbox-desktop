@@ -1,4 +1,8 @@
-export type PageId = 'dashboard' | 'tools' | 'plugins' | 'materials' | 'account' | 'diagnostics';
+export type PageId = 'dashboard' | 'tools' | 'account';
+
+export type ToolsSection = 'connect' | 'plugins';
+
+export type AccountSection = 'usage' | 'help';
 
 export type SessionMode = 'live' | 'demo';
 

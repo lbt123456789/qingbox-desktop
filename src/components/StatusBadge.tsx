@@ -13,7 +13,7 @@ export function StatusBadge({
   }[status];
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted">
+    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink">
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       {label}
     </span>

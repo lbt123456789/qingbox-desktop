@@ -146,7 +146,7 @@ fn launch_codex_in_folder(folder: &Path, prompt: &str, task_path: &str) -> Resul
             ),
             task_file: task_path.to_string(),
         }),
-        Err(_) => Err("未检测到 Codex。请先在工具中心完成安装，或改用 DeepSeek Harness。".into()),
+        Err(_) => Err("未检测到 Codex。请先在「工具」中完成安装，或改用 DeepSeek Harness。".into()),
     }
 }
 

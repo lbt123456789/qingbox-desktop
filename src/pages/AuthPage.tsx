@@ -5,6 +5,7 @@ import { Logo } from '../components/Logo';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 import { fetchEmailVerificationRequired } from '../lib/api';
+import { toFriendlyError } from '../lib/errors';
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -78,7 +79,7 @@ export function AuthPage() {
         }
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '操作失败', 'error');
+      showToast(toFriendlyError(error, '操作没有完成，请稍后重试。').message, 'error');
     } finally {
       setBusy(false);
     }
@@ -155,7 +156,7 @@ export function AuthPage() {
                     return;
                   }
                   void sendCode(trimmedEmail).catch((error: unknown) => {
-                    showToast(error instanceof Error ? error.message : '发送失败', 'error');
+                    showToast(toFriendlyError(error, '验证码发送失败，请稍后重试。').message, 'error');
                   });
                 }}
               >
@@ -191,7 +192,7 @@ export function AuthPage() {
               className="btn-secondary w-full"
               onClick={() => {
                 setServerUrl(draftUrl);
-                showToast('服务器地址已保存', 'success');
+                showToast('连接地址已保存', 'success');
               }}
             >
               保存地址
@@ -201,7 +202,7 @@ export function AuthPage() {
 
         <div className="mt-5 flex items-center justify-center gap-4 text-[12px]">
           <button type="button" className="text-muted hover:text-ink" onClick={() => setServerOpen((open) => !open)}>
-            服务器设置
+            连接设置
           </button>
           <span className="text-line">·</span>
           <button type="button" className="text-muted hover:text-ink" onClick={() => void enterDemo()}>

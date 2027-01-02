@@ -6,9 +6,6 @@ import { useApp } from './context/AppContext';
 import { AccountPage } from './pages/AccountPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { DiagnosticsPage } from './pages/DiagnosticsPage';
-import { MaterialsPage } from './pages/MaterialsPage';
-import { PluginsPage } from './pages/PluginsPage';
 import { ToolsPage } from './pages/ToolsPage';
 
 export default function App() {
@@ -31,15 +28,12 @@ export default function App() {
     <div className="flex min-h-screen bg-canvas">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-      <LowBalanceBanner />
-      <main className="min-w-0 flex-1 overflow-auto px-8 py-7">
-        {page === 'dashboard' ? <DashboardPage /> : null}
-        {page === 'tools' ? <ToolsPage /> : null}
-        {page === 'plugins' ? <PluginsPage /> : null}
-        {page === 'materials' ? <MaterialsPage /> : null}
-        {page === 'account' ? <AccountPage /> : null}
-        {page === 'diagnostics' ? <DiagnosticsPage /> : null}
-      </main>
+        <LowBalanceBanner />
+        <main className="min-w-0 flex-1 overflow-auto px-5 py-5 md:px-6">
+          {page === 'dashboard' ? <DashboardPage /> : null}
+          {page === 'tools' ? <ToolsPage /> : null}
+          {page === 'account' ? <AccountPage /> : null}
+        </main>
       </div>
       <CommandPalette />
       <Toast />

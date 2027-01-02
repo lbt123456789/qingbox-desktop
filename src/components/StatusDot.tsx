@@ -13,7 +13,7 @@ export function StatusDot({
   }[tone];
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink">
       <span className={`h-1.5 w-1.5 rounded-full ${color}`} />
       {label}
     </span>

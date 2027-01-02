@@ -9,7 +9,9 @@ import {
 } from 'react';
 import { appConfig } from '../config/appConfig';
 import * as api from '../lib/api';
-import { demoApiKey, demoLogs, demoRecharges, demoTools, resolveDemoUser } from '../lib/demo';
+import { demoApiKey, demoLogs, demoRecharges, resolveDemoTools, resolveDemoUser } from '../lib/demo';
+import { toFriendlyError } from '../lib/errors';
+import { isPreview } from '../lib/preview';
 import { normalizeRouteUrl, resolveRoutes, type ServiceRoute } from '../lib/routes';
 import {
   clearSession,
@@ -30,12 +32,14 @@ import {
   isTauriRuntime,
 } from '../lib/tauri';
 import type {
+  AccountSection,
   AlipayOrder,
   AuthSession,
   PageId,
   ToastState,
   RechargeRecord,
   ToolDetection,
+  ToolsSection,
   UsageLog,
   UserProfile,
 } from '../types';
@@ -48,25 +52,30 @@ interface AppContextValue {
   user: UserProfile | null;
   apiKey: string;
   page: PageId;
+  toolsSection: ToolsSection;
+  accountSection: AccountSection;
   commandOpen: boolean;
   focusPluginId: string | null;
-  focusMaterialId: string | null;
   enabledPluginIds: string[];
   tools: ToolDetection | null;
   logs: UsageLog[];
   recharges: RechargeRecord[];
   todayUsage: number;
   backendOnline: boolean;
+  authIssue: string | null;
   announcementVisible: boolean;
   toast: ToastState | null;
   serverUrl: string;
   routes: ServiceRoute[];
   activeRouteId: string;
   setPage: (page: PageId) => void;
+  setToolsSection: (section: ToolsSection) => void;
+  setAccountSection: (section: AccountSection) => void;
   setCommandOpen: (open: boolean) => void;
   openPlugin: (pluginId: string) => void;
-  openMaterial: (materialId: string) => void;
+  openHelp: () => void;
   clearFocus: () => void;
+  reconnectAccount: () => void;
   refreshPlugins: () => Promise<void>;
   setEnabledPluginIds: (ids: string[]) => void;
   setServerUrl: (url: string) => void;
@@ -102,9 +111,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [page, setPage] = useState<PageId>('dashboard');
+  const [toolsSection, setToolsSection] = useState<ToolsSection>('connect');
+  const [accountSection, setAccountSection] = useState<AccountSection>('usage');
   const [commandOpen, setCommandOpen] = useState(false);
   const [focusPluginId, setFocusPluginId] = useState<string | null>(null);
-  const [focusMaterialId, setFocusMaterialId] = useState<string | null>(null);
+  const [authIssue, setAuthIssue] = useState<string | null>(null);
   const [enabledPluginIds, setEnabledPluginIds] = useState<string[]>([]);
   const [tools, setTools] = useState<ToolDetection | null>(null);
   const [logs, setLogs] = useState<UsageLog[]>([]);
@@ -128,22 +139,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const tauriAvailable = isTauriRuntime();
 
   const openPlugin = useCallback((pluginId: string) => {
-    setPage('plugins');
-    setFocusMaterialId(null);
+    setPage('tools');
+    setToolsSection('plugins');
     setFocusPluginId(pluginId);
     setCommandOpen(false);
   }, []);
 
-  const openMaterial = useCallback((materialId: string) => {
-    setPage('materials');
-    setFocusPluginId(null);
-    setFocusMaterialId(materialId);
+  const openHelp = useCallback(() => {
+    setPage('account');
+    setAccountSection('help');
     setCommandOpen(false);
   }, []);
 
   const clearFocus = useCallback(() => {
     setFocusPluginId(null);
-    setFocusMaterialId(null);
   }, []);
 
   const refreshPlugins = useCallback(async () => {
@@ -210,19 +219,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshTools = useCallback(async () => {
     if (session?.mode === 'demo' || !tauriAvailable) {
-      setTools((current) => current ?? demoTools);
+      setTools((current) => current ?? resolveDemoTools());
       return;
     }
     try {
       setTools(await detectToolsNative());
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '工具检测失败', 'error');
+      showToast(toFriendlyError(error, '工具检测失败，请稍后重试。').message, 'error');
     }
   }, [session?.mode, showToast, tauriAvailable]);
 
   const refreshLogs = useCallback(async () => {
     if (!session) return;
     if (session.mode === 'demo') {
+      if (isPreview('nodata')) {
+        setLogs([]);
+        setTodayUsage(0);
+        return;
+      }
       setLogs(demoLogs);
       setTodayUsage(268000);
       return;
@@ -235,7 +249,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLogs(nextLogs);
       setTodayUsage(usage);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '读取消费明细失败', 'error');
+      const friendly = toFriendlyError(error, '读取消费明细失败，请稍后重试。');
+      if (friendly.kind === 'auth') setAuthIssue(friendly.message);
+      showToast(friendly.message, 'error');
     }
   }, [session, showToast]);
 
@@ -248,7 +264,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       setRecharges(await api.fetchTopUps(session));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '读取充值记录失败', 'error');
+      const friendly = toFriendlyError(error, '读取充值记录失败，请稍后重试。');
+      if (friendly.kind === 'auth') setAuthIssue(friendly.message);
+      showToast(friendly.message, 'error');
     }
   }, [session, showToast]);
 
@@ -258,15 +276,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUser(resolveDemoUser());
       setApiKey((current) => current || demoApiKey);
       setBackendOnline(false);
+      setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
       return;
     }
     try {
       const profile = await api.fetchSelf(session);
       setUser(profile);
       setBackendOnline(true);
+      setAuthIssue(null);
     } catch (error) {
       setBackendOnline(false);
-      showToast(error instanceof Error ? error.message : '同步账号信息失败', 'error');
+      const friendly = toFriendlyError(error, '同步账号信息失败，请稍后重试。');
+      if (friendly.kind === 'auth') setAuthIssue(friendly.message);
+      showToast(friendly.message, 'error');
     }
   }, [session, showToast]);
 
@@ -288,12 +310,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(resolveDemoUser());
     setApiKey(demoApiKey);
     saveApiKey(demoApiKey);
-    setTools(demoTools);
-    setLogs(demoLogs);
+    setTools(resolveDemoTools());
+    setLogs(isPreview('nodata') ? [] : demoLogs);
     setRecharges(demoRecharges);
-    setTodayUsage(268000);
+    setTodayUsage(isPreview('nodata') ? 0 : 268000);
     setBackendOnline(false);
+    setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
     setPage('dashboard');
+    setToolsSection('connect');
+    setAccountSection('usage');
     showToast('已进入演示预览，可浏览全部模块', 'success');
   }, [persistSession, serverUrl, showToast]);
 
@@ -309,6 +334,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       persistSession(next);
       setUser(result.user);
       setBackendOnline(true);
+      setAuthIssue(null);
       setPage('dashboard');
       showToast('登录成功', 'success');
     },
@@ -339,6 +365,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         persistSession(next);
         setUser(result.user);
         setBackendOnline(true);
+        setAuthIssue(null);
         setPage('dashboard');
         showToast('注册成功', 'success');
       } catch {
@@ -366,8 +393,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRecharges([]);
     setTodayUsage(0);
     setPage('dashboard');
+    setToolsSection('connect');
+    setAccountSection('usage');
+    setAuthIssue(null);
     setCommandOpen(false);
   }, []);
+
+  const reconnectAccount = useCallback(() => {
+    logout();
+  }, [logout]);
 
   const syncKey = useCallback(async () => {
     if (!session) throw new Error('请先登录');
@@ -453,10 +487,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setApiKey(loadApiKey());
       if (stored.mode === 'demo') {
         setUser(resolveDemoUser());
-        setTools(demoTools);
-        setLogs(demoLogs);
+        setTools(resolveDemoTools());
+        setLogs(isPreview('nodata') ? [] : demoLogs);
         setRecharges(demoRecharges);
-        setTodayUsage(268000);
+        setTodayUsage(isPreview('nodata') ? 0 : 268000);
+        setAuthIssue(isPreview('autherror') ? '登录状态已失效，请重新连接账户后再试。' : null);
       }
     }
     setReady(true);
@@ -511,25 +546,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       user,
       apiKey,
       page,
+      toolsSection,
+      accountSection,
       commandOpen,
       focusPluginId,
-      focusMaterialId,
       enabledPluginIds,
       tools,
       logs,
       recharges,
       todayUsage,
       backendOnline,
+      authIssue,
       announcementVisible,
       toast,
       serverUrl,
       routes,
       activeRouteId,
       setPage,
+      setToolsSection,
+      setAccountSection,
       setCommandOpen,
       openPlugin,
-      openMaterial,
+      openHelp,
       clearFocus,
+      reconnectAccount,
       refreshPlugins,
       setEnabledPluginIds,
       setServerUrl,
@@ -555,8 +595,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markToolConfigured,
     }),
     [
+      accountSection,
       announcementVisible,
       apiKey,
+      authIssue,
       backendOnline,
       enterDemo,
       login,
@@ -565,11 +607,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearFocus,
       commandOpen,
       enabledPluginIds,
-      focusMaterialId,
       focusPluginId,
-      openMaterial,
+      openHelp,
       openPlugin,
       page,
+      reconnectAccount,
       refreshPlugins,
       ready,
       completeAlipayOrder,
@@ -593,6 +635,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast,
       todayUsage,
       tools,
+      toolsSection,
       user,
       logs,
       recharges,

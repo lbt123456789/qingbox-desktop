@@ -10,21 +10,20 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { PageHeader } from '../components/PageHeader';
 import { PluginConfigModal } from '../components/PluginConfigModal';
 import { RuntimeHealthBar } from '../components/RuntimeHealthBar';
 import { useApp } from '../context/AppContext';
 import {
   CAPABILITY_PLUGINS,
   PLUGIN_FILTERS,
-  RECOMMENDED_PLUGIN_IDS,
   isPluginConfigured,
   pluginToml,
   type CapabilityPlugin,
   type PluginFilter,
 } from '../data/pluginRegistry';
+import { toFriendlyError } from '../lib/errors';
 import { listPluginState, savePluginEnv, togglePlugin } from '../lib/plugins';
-import { runtimeReady, type RuntimeStatus } from '../lib/runtimes';
+import { groupRuntimeStatus, runtimeReady, type RuntimeStatus } from '../lib/runtimes';
 import { isTauriRuntime, restartToolNative } from '../lib/tauri';
 
 const ICONS = {
@@ -36,16 +35,7 @@ const ICONS = {
   'im-connector': MessageSquare,
 } as const;
 
-const COVERS: Record<string, string> = {
-  'desktop-control': 'from-[#f6e4d4] via-[#f3d5d0] to-[#efc9c4] dark:from-[#3a2a24] dark:via-[#3a2728] dark:to-[#322428]',
-  'browser-playwright': 'from-[#d9f3ea] via-[#d4efe8] to-[#cfe8e4] dark:from-[#1b3330] dark:via-[#1a302e] dark:to-[#18302c]',
-  'web-search': 'from-[#dceaf8] via-[#d5e4f6] to-[#cddcf3] dark:from-[#1c2a3c] dark:via-[#1b293a] dark:to-[#1a2738]',
-  'office-files': 'from-[#e4e7f2] via-[#dde2ef] to-[#d5dced] dark:from-[#232838] dark:via-[#222736] dark:to-[#1f2534]',
-  'context7-docs': 'from-[#ece4f6] via-[#e6ddf3] to-[#ddd4ef] dark:from-[#2c2438] dark:via-[#2a2336] dark:to-[#272033]',
-  'im-connector': 'from-[#d7f1f2] via-[#d3efea] to-[#ccebe4] dark:from-[#1a3032] dark:via-[#1a302e] dark:to-[#18302c]',
-};
-
-export function PluginsPage() {
+export function PluginsPanel() {
   const {
     session,
     showToast,
@@ -89,12 +79,31 @@ export function PluginsPage() {
     });
   }, [enabledPluginIds, filter]);
 
+  function missingRuntime(plugin: CapabilityPlugin) {
+    if (runtimes.length === 0 || runtimeReady(runtimes, plugin.requiredRuntime)) return null;
+    return (
+      groupRuntimeStatus(runtimes).find((item) => (plugin.requiredRuntime === 'uv' ? item.id === 'uv' : item.id === 'node')) ??
+      null
+    );
+  }
+
+  function missingRuntimeLabel(plugin: CapabilityPlugin): string | null {
+    const group = missingRuntime(plugin);
+    if (!group && (runtimes.length === 0 || runtimeReady(runtimes, plugin.requiredRuntime))) return null;
+    return group ? `缺少 ${group.label}。请先安装后再开启。` : '缺少所需运行环境。请先安装后再开启。';
+  }
+
   function openConfig(plugin: CapabilityPlugin, enabling: boolean) {
     setConfigPlugin(plugin);
     setConfigEnabling(enabling);
   }
 
   async function applyToggle(plugin: CapabilityPlugin, enabled: boolean) {
+    const missing = missingRuntimeLabel(plugin);
+    if (enabled && missing) {
+      showToast(missing, 'error');
+      return;
+    }
     const env = envMap[plugin.id] ?? {};
     if (enabled && plugin.configFields?.length && !isPluginConfigured(plugin, env)) {
       openConfig(plugin, true);
@@ -108,19 +117,20 @@ export function PluginsPage() {
         : enabledPluginIds.filter((id) => id !== plugin.id);
       setEnabledPluginIds(next);
       setNeedsRestart(true);
-      setBanner(
-        enabled
-          ? `已开启「${plugin.name}」并自动备份原配置`
-          : `已关闭「${plugin.name}」并自动备份原配置`,
-      );
+      setBanner(enabled ? `已开启「${plugin.name}」，重启 Codex 后生效` : `已关闭「${plugin.name}」，重启 Codex 后生效`);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '插件配置失败', 'error');
+      showToast(toFriendlyError(error, '插件配置失败，请稍后重试。').message, 'error');
     } finally {
       setBusyId(null);
     }
   }
 
   async function saveConfig(plugin: CapabilityPlugin, env: Record<string, string>, enableAfter: boolean) {
+    const missing = missingRuntimeLabel(plugin);
+    if (enableAfter && missing) {
+      showToast(missing, 'error');
+      return;
+    }
     setBusyId(plugin.id);
     try {
       savePluginEnv(plugin.id, env);
@@ -130,38 +140,13 @@ export function PluginsPage() {
         await togglePlugin(plugin, true, env, demo);
         setEnabledPluginIds(Array.from(new Set([...enabledPluginIds, plugin.id])));
         setNeedsRestart(true);
-        setBanner(`已保存「${plugin.name}」配置并开启插件，原配置已自动备份`);
+        setBanner(`已保存「${plugin.name}」并开启，重启 Codex 后生效`);
       } else {
         showToast('插件参数已保存', 'success');
       }
       setConfigPlugin(null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '保存插件配置失败', 'error');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function enableRecommended() {
-    setBusyId('recommended');
-    try {
-      for (const id of RECOMMENDED_PLUGIN_IDS) {
-        const plugin = CAPABILITY_PLUGINS.find((item) => item.id === id);
-        if (!plugin || enabledPluginIds.includes(id)) continue;
-        const env = envMap[id] ?? {};
-        if (plugin.configFields?.length && !isPluginConfigured(plugin, env)) {
-          openConfig(plugin, true);
-          continue;
-        }
-        await togglePlugin(plugin, true, env, demo);
-      }
-      await refreshPlugins();
-      const state = await listPluginState(demo);
-      setEnabledPluginIds(state.enabledIds);
-      setNeedsRestart(true);
-      setBanner('已开启推荐插件，并自动备份原配置');
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : '一键满配失败', 'error');
+      showToast(toFriendlyError(error, '保存插件配置失败，请稍后重试。').message, 'error');
     } finally {
       setBusyId(null);
     }
@@ -178,49 +163,32 @@ export function PluginsPage() {
       showToast(result.message, 'success');
       setNeedsRestart(false);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '重启 Codex 失败', 'error');
+      showToast(toFriendlyError(error, '重启 Codex 失败，请稍后重试。').message, 'error');
     }
   }
 
   return (
     <div>
-      <PageHeader
-        title="能力插件"
-        subtitle="打开开关即可自动写入 Codex 配置，零命令行折腾，给你的 AI 装上真正能干活的外挂。"
-        action={
-          <div className="flex items-center gap-2">
-            {needsRestart ? (
-              <button type="button" className="btn-secondary" onClick={() => void restartCodex()}>
-                <RefreshCw size={14} />
-                重启 Codex 生效
-              </button>
-            ) : null}
-            <button type="button" className="btn-primary" disabled={busyId !== null} onClick={() => void enableRecommended()}>
-              一键满配（开启推荐 3 件套）
-            </button>
-          </div>
-        }
-      />
-
       <RuntimeHealthBar onStatus={setRuntimes} />
 
-      {banner ? (
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3">
-          <div className="text-[13px] text-ink">{banner}</div>
-          <button type="button" className="btn-primary h-8" onClick={() => void restartCodex()}>
-            立即重启 Codex
+      {banner || needsRestart ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas px-4 py-3">
+          <div className="text-[13px] text-ink">{banner ?? '插件变更需要重启 Codex 后生效'}</div>
+          <button type="button" className="btn-secondary h-8" onClick={() => void restartCodex()}>
+            <RefreshCw size={14} />
+            重启 Codex
           </button>
         </div>
       ) : null}
 
-      <div className="mb-5 inline-flex rounded-xl border border-line bg-sidebar p-1">
+      <div className="mb-4 inline-flex rounded-lg border border-line bg-sidebar p-1">
         {PLUGIN_FILTERS.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setFilter(item.id)}
-            className={`h-8 rounded-lg px-3 text-[13px] transition ${
-              filter === item.id ? 'bg-card font-medium text-ink shadow-card' : 'text-muted hover:text-ink'
+            className={`h-8 rounded-md px-3 text-[13px] transition ${
+              filter === item.id ? 'bg-card font-medium text-ink' : 'text-muted hover:text-ink'
             }`}
           >
             {item.label}
@@ -228,68 +196,94 @@ export function PluginsPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3">
         {visible.map((plugin) => {
           const Icon = ICONS[plugin.id as keyof typeof ICONS] ?? Globe;
           const enabled = enabledPluginIds.includes(plugin.id);
           const configured = isPluginConfigured(plugin, envMap[plugin.id] ?? {});
-          const runtimeMissing = runtimes.length > 0 && !runtimeReady(runtimes, plugin.requiredRuntime);
+          const missingGroup = missingRuntime(plugin);
+          const missing = missingRuntimeLabel(plugin);
+          const blocked = Boolean(missing);
+          const needsConfig = Boolean(plugin.configFields?.length && !configured);
           return (
-            <article key={plugin.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-              <div className={`relative h-24 overflow-hidden bg-gradient-to-br ${COVERS[plugin.id]}`}>
-                <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.2),transparent_55%)] dark:bg-[linear-gradient(180deg,rgba(255,255,255,0.04),transparent_55%)]" />
-                <div className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl border border-white/70 bg-white/90 text-slate-700 shadow-sm dark:border-white/10 dark:bg-[#1c2430] dark:text-slate-100">
+            <article key={plugin.id} className="rounded-xl border border-line bg-card p-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-ink">
                   <Icon size={18} strokeWidth={1.8} />
                 </div>
-                {plugin.badge ? (
-                  <span className="absolute left-16 top-5 rounded-full border border-white/60 bg-white/75 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:bg-black/25 dark:text-slate-200">
-                    {plugin.badge}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  disabled={busyId !== null}
-                  onClick={() => void applyToggle(plugin, !enabled)}
-                  className={`absolute right-3 top-4 h-6 w-11 rounded-full transition ${enabled ? 'bg-accent' : 'bg-black/15 dark:bg-white/20'}`}
-                  title={enabled ? '关闭插件' : '开启插件'}
-                >
-                  <span
-                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition ${enabled ? 'left-[22px]' : 'left-0.5'}`}
-                  />
-                </button>
-              </div>
-              <div className="flex flex-1 flex-col p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-semibold text-ink">{plugin.name}</h2>
-                  <span className="text-[11px] text-faint">{plugin.category}</span>
-                </div>
-                <p className="mt-2 text-[13px] leading-6 text-muted">{plugin.benefit}</p>
-                {runtimeMissing ? (
-                  <div className="mt-2 inline-flex w-fit rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
-                    需先安装 {plugin.requiredRuntime === 'uv' ? 'uv' : 'Node.js / npx'}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-[15px] font-semibold text-ink">{plugin.name}</h2>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled && !blocked}
+                      disabled={busyId !== null || blocked}
+                      onClick={() => void applyToggle(plugin, !enabled)}
+                      className={`relative h-6 w-11 rounded-full transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                        enabled && !blocked ? 'bg-accent' : 'bg-black/15 dark:bg-white/20'
+                      }`}
+                      title={blocked ? missing ?? '暂不可开启' : enabled ? '关闭插件' : '开启插件'}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition ${
+                          enabled && !blocked ? 'left-[22px]' : 'left-0.5'
+                        }`}
+                      />
+                    </button>
                   </div>
-                ) : null}
-                <div className="mt-3 rounded-xl bg-canvas px-3 py-2 text-[12px] leading-5 text-muted">
-                  开启后试试问：{plugin.examples[0]}
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    {plugin.tools.includes('codex') ? <ToolBadge label="Codex" /> : null}
-                    {plugin.tools.includes('deepseek-harness') ? <ToolBadge label="DeepSeek" /> : null}
-                    {plugin.configFields?.length && configured ? (
-                      <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-accent">已配置</span>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-1">
+                  <p className="mt-2 text-[13px] leading-6 text-ink">{plugin.purpose}</p>
+                  <dl className="mt-3 space-y-1.5 text-[12px] leading-5">
+                    <div>
+                      <dt className="inline font-medium text-ink">用途：</dt>
+                      <dd className="inline text-muted">{plugin.benefit}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline font-medium text-ink">所需环境：</dt>
+                      <dd className="inline text-muted">{plugin.environment}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline font-medium text-ink">权限：</dt>
+                      <dd className="inline text-muted">{plugin.permissions.join('；')}</dd>
+                    </div>
+                  </dl>
+                  {missing ? (
+                    <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[12px] leading-5 text-ink">
+                      <div>{missing}</div>
+                      {missingGroup ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <code className="min-w-0 flex-1 truncate rounded-md bg-card px-2 py-1 text-[11px] text-ink">
+                            {missingGroup.installCommand}
+                          </code>
+                          <button
+                            type="button"
+                            className="btn-secondary h-8"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(missingGroup.installCommand).then(
+                                () => showToast('安装命令已复制', 'success'),
+                                () => showToast('复制失败，请手动选择命令', 'error'),
+                              );
+                            }}
+                          >
+                            复制安装命令
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {needsConfig && !missing ? (
+                    <div className="mt-3 rounded-lg border border-line bg-canvas px-3 py-2 text-[12px] leading-5 text-muted">
+                      开启前需要先填写该插件的必要参数。
+                    </div>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     {plugin.configFields?.length ? (
-                      <button type="button" className="btn-ghost" onClick={() => openConfig(plugin, !enabled)}>
-                        配置
+                      <button type="button" className="btn-secondary h-8" onClick={() => openConfig(plugin, !enabled && !blocked)}>
+                        填写参数
                       </button>
                     ) : null}
                     <button type="button" className="btn-ghost" onClick={() => setDetail(plugin)}>
-                      {plugin.configFields?.length ? '详情' : '配置 / 详情'}
+                      查看详情
                     </button>
                   </div>
                 </div>
@@ -326,10 +320,6 @@ export function PluginsPage() {
   );
 }
 
-function ToolBadge({ label }: { label: string }) {
-  return <span className="rounded-full bg-pill px-2 py-0.5 text-[11px] text-muted">{label}</span>;
-}
-
 function PluginDetail({
   plugin,
   env,
@@ -357,22 +347,17 @@ function PluginDetail({
         </div>
         <div className="space-y-4 overflow-auto px-5 py-5">
           <p className="text-[13px] leading-6 text-muted">{plugin.summary}</p>
-          <ul className="space-y-1.5">
-            {plugin.capabilities.map((item) => (
-              <li key={item} className="text-[13px] leading-6 text-ink">
-                {item}
-              </li>
-            ))}
-          </ul>
+          <div className="text-[13px] leading-6 text-ink">用途：{plugin.purpose}</div>
+          <div className="text-[13px] leading-6 text-ink">所需环境：{plugin.environment}</div>
           <div>
-            <div className="text-[12px] font-medium text-ink">开启后你可以直接这样说</div>
-            <div className="mt-2 space-y-2">
-              {plugin.examples.map((example) => (
-                <div key={example} className="rounded-xl bg-canvas px-3 py-2 text-[12px] leading-5 text-muted">
-                  {example}
-                </div>
+            <div className="text-[12px] font-medium text-ink">权限</div>
+            <ul className="mt-1 space-y-1">
+              {plugin.permissions.map((item) => (
+                <li key={item} className="text-[13px] leading-6 text-muted">
+                  {item}
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
           {plugin.envFields?.length ? (
             <div className="space-y-3">
@@ -394,7 +379,7 @@ function PluginDetail({
             </div>
           ) : null}
           <div>
-            <div className="mb-2 text-[12px] font-medium text-ink">将写入 ~/.codex/config.toml</div>
+            <div className="mb-2 text-[12px] font-medium text-ink">将写入本机 Codex 配置</div>
             <pre className="overflow-auto rounded-xl bg-canvas px-3 py-3 text-[12px] leading-6 text-ink">{pluginToml(plugin, draft)}</pre>
           </div>
         </div>

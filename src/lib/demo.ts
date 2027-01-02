@@ -1,3 +1,4 @@
+import { isPreview } from './preview';
 import type { DiagnosticItem, RechargeRecord, ToolDetection, UsageLog, UserProfile } from '../types';
 
 export const demoUser: UserProfile = {
@@ -41,6 +42,16 @@ export const demoTools: ToolDetection = {
   dshDesktopPath: null,
   dshConfigured: false,
 };
+
+export function resolveDemoTools(): ToolDetection {
+  if (!isPreview('disconnected')) return demoTools;
+  return {
+    ...demoTools,
+    nodeInstalled: true,
+    codexConfigured: false,
+    dshConfigured: false,
+  };
+}
 
 export const demoRecharges: RechargeRecord[] = [
   {
@@ -126,8 +137,8 @@ export function demoDiagnostics(): DiagnosticItem[] {
       title: 'Codex 与 DeepSeek Harness 安装及配置',
       status: 'yellow',
       summary: 'Codex 已接入，DeepSeek Harness 待写入配置',
-      detail: '演示数据用于展示工具中心状态，不会改写本机文件。',
-      actionLabel: '前往工具中心',
+      detail: '演示数据用于展示工具连接状态，不会改写本机文件。',
+      actionLabel: '前往工具',
       actionKind: 'tools',
     },
     {

@@ -11,7 +11,7 @@ import { invokeCommand, isTauriRuntime } from './tauri';
 
 const ENABLED_KEY = 'qingbox.enabledPlugins';
 const ENV_KEY = 'qingbox.pluginEnv';
-const DEMO_DEFAULT = ['browser-playwright'];
+const DEMO_DEFAULT: string[] = [];
 
 export interface PluginListState {
   enabledIds: string[];

@@ -21,11 +21,11 @@ const HELP_CARDS = [
   },
   {
     title: '修改配置后没有生效',
-    body: '写入配置后，回到工具中心点击「重启」。多数桌面工具需要重新打开后才会读取新配置。',
+    body: '写入配置后，回到「工具」点击「重启」。多数桌面工具需要重新打开后才会读取新配置。',
   },
   {
     title: '提示余额不足',
-    body: '请前往「账户与充值」选择金额，并使用支付宝完成充值。',
+    body: '请前往「账户」选择金额，并使用支付宝完成充值。',
   },
 ];
 
@@ -52,7 +52,7 @@ const ICONS = {
   quota: Wallet,
 } as const;
 
-export function DiagnosticsPage() {
+export function DiagnosticsPage({ embedded = false }: { embedded?: boolean }) {
   const { user, session, setPage, showToast } = useApp();
   const [items, setItems] = useState<DiagnosticItem[]>([]);
   const [running, setRunning] = useState(false);
@@ -87,15 +87,27 @@ export function DiagnosticsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="诊断与帮助"
-        subtitle="一键检查本机环境，并查看常见问题与新手指令模板。"
-        action={
+      {embedded ? (
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-semibold text-ink">诊断与帮助</h2>
+            <p className="mt-1 text-[13px] text-muted">检查本机环境，并查看常见问题与新手指令模板。</p>
+          </div>
           <button type="button" className="btn-primary" onClick={() => void runCheck()} disabled={running}>
             {running ? '检查中…' : '开始体检'}
           </button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="诊断与帮助"
+          subtitle="一键检查本机环境，并查看常见问题与新手指令模板。"
+          action={
+            <button type="button" className="btn-primary" onClick={() => void runCheck()} disabled={running}>
+              {running ? '检查中…' : '开始体检'}
+            </button>
+          }
+        />
+      )}
 
       <section className="card mb-5 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3">
