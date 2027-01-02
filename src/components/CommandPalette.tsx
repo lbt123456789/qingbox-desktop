@@ -3,6 +3,7 @@ import { Blocks, LayoutGrid, Search, Wrench } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CAPABILITY_PLUGINS } from '../data/pluginRegistry';
 import type { PageId } from '../types';
+import { CodexBadge, DshBadge } from './ToolIcons';
 
 interface CommandItem {
   id: string;
@@ -122,7 +123,7 @@ export function CommandPalette() {
                 }`}
               >
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-pill text-muted">
-                  <ResultIcon group={item.group} />
+                  <ResultIcon item={item} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-ink">{item.title}</span>
@@ -138,9 +139,11 @@ export function CommandPalette() {
   );
 }
 
-function ResultIcon({ group }: { group: string }) {
-  if (group === '工具') return <Wrench size={15} />;
-  if (group === '插件') return <Blocks size={15} />;
-  if (group === '页面') return <LayoutGrid size={15} />;
+function ResultIcon({ item }: { item: CommandItem }) {
+  if (item.id === 'tool-codex') return <CodexBadge size={22} />;
+  if (item.id === 'tool-dsh') return <DshBadge size={22} />;
+  if (item.group === '工具') return <Wrench size={15} />;
+  if (item.group === '插件') return <Blocks size={15} />;
+  if (item.group === '页面') return <LayoutGrid size={15} />;
   return <Search size={15} />;
 }

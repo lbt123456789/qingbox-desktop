@@ -2,14 +2,16 @@ function OfficialToolIcon({
   src,
   size,
   alt,
+  className,
 }: {
   src: string;
   size: number;
   alt: string;
+  className?: string;
 }) {
   return (
     <span
-      className="inline-flex shrink-0 overflow-hidden rounded-xl border border-black/10 bg-white dark:border-white/15"
+      className={`inline-flex shrink-0 overflow-hidden rounded-xl ${className ?? 'border border-black/10 bg-white dark:border-white/15'}`}
       style={{ width: size, height: size }}
     >
       <img
@@ -25,7 +27,14 @@ function OfficialToolIcon({
 }
 
 export function CodexBadge({ size = 44 }: { size?: number }) {
-  return <OfficialToolIcon src="/icons/codex.svg" size={size} alt="Codex" />;
+  return (
+    <OfficialToolIcon
+      src="/icons/codex.svg"
+      size={size}
+      alt="Codex"
+      className="border border-black/10 bg-white dark:border-transparent"
+    />
+  );
 }
 
 export function DshBadge({ size = 44 }: { size?: number }) {
