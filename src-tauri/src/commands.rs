@@ -115,6 +115,11 @@ pub async fn http_request(request: HttpRequest) -> Result<HttpResponse, String> 
 }
 
 #[tauri::command]
+pub async fn fetch_available_models(base_url: String, api_key: String) -> Result<Vec<String>, String> {
+    http_client::fetch_available_models(&base_url, &api_key).await
+}
+
+#[tauri::command]
 pub fn pick_work_folder() -> Result<Option<String>, String> {
     scenario::pick_work_folder()
 }

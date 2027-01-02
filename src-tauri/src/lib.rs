@@ -34,6 +34,7 @@ pub fn run() {
             commands::check_backend,
             commands::probe_route_latency,
             commands::http_request,
+            commands::fetch_available_models,
             commands::pick_work_folder,
             commands::prepare_sample_workspace,
             commands::export_markdown_file,

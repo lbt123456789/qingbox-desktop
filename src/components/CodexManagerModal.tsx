@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, FolderOpen, RefreshCw, X } from 'lucide-react';
 import { appConfig } from '../config/appConfig';
 import { useApp } from '../context/AppContext';
@@ -15,6 +15,7 @@ import {
 } from '../lib/storage';
 import {
   applyCodexAccountNative,
+  fetchAvailableModelsNative,
   getCodexManagerStateNative,
   installCodexNative,
   isTauriRuntime,
@@ -30,7 +31,9 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { CodexBadge } from './ToolIcons';
 
 const PRESET_MODELS = ['gpt-5-codex', 'gpt-5', 'o3', 'o4-mini'] as const;
+const DEMO_MODELS = ['gpt-5-codex', 'gpt-5', 'gpt-4.1', 'o3', 'o4-mini', 'codex-mini-latest'];
 const CUSTOM_MODEL = '__custom__';
+const DEFAULT_OPENAI_BASE = 'https://api.openai.com';
 
 const SOURCE_CARDS: Array<{
   id: CodexAccountSource;
@@ -84,14 +87,10 @@ export function CodexManagerModal() {
 
   const [state, setState] = useState<CodexManagerState | null>(null);
   const [source, setSource] = useState<CodexAccountSource>(loadCodexAccountSource());
-  const [modelChoice, setModelChoice] = useState(() => {
-    const stored = loadCodexModel(appConfig.tools.defaultModel === 'gpt-4o' ? 'gpt-5-codex' : appConfig.tools.defaultModel);
-    return PRESET_MODELS.includes(stored as (typeof PRESET_MODELS)[number]) ? stored : CUSTOM_MODEL;
-  });
-  const [customModel, setCustomModel] = useState(() => {
-    const stored = loadCodexModel('gpt-5-codex');
-    return PRESET_MODELS.includes(stored as (typeof PRESET_MODELS)[number]) ? '' : stored;
-  });
+  const [modelChoice, setModelChoice] = useState(() =>
+    loadCodexModel(appConfig.tools.defaultModel === 'gpt-4o' ? 'gpt-5-codex' : appConfig.tools.defaultModel),
+  );
+  const [customModel, setCustomModel] = useState('');
   const [customKey, setCustomKey] = useState(loadCodexCustomApiKey());
   const [customBaseUrl, setCustomBaseUrl] = useState(loadCodexCustomBaseUrl());
   const [showKey, setShowKey] = useState(false);
@@ -100,8 +99,20 @@ export function CodexManagerModal() {
   const [progress, setProgress] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'uninstall' | 'reset' | null>(null);
   const [clearPlugins, setClearPlugins] = useState(false);
+  const [availableModels, setAvailableModels] = useState<string[]>([...PRESET_MODELS]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsStatus, setModelsStatus] = useState('使用官方常用模型');
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const fetchSeq = useRef(0);
 
   const selectedModel = modelChoice === CUSTOM_MODEL ? customModel.trim() : modelChoice;
+  const dropdownModels = useMemo(() => {
+    const models = [...availableModels];
+    if (modelChoice !== CUSTOM_MODEL && selectedModel && !models.includes(selectedModel)) {
+      models.unshift(selectedModel);
+    }
+    return models;
+  }, [availableModels, modelChoice, selectedModel]);
   const versionLabel = useMemo(() => {
     if (!state?.installed) return '未安装';
     const raw = state.version?.replace(/^codex\s+/i, '').trim();
@@ -118,13 +129,8 @@ export function CodexManagerModal() {
     }
     if (next.model) {
       saveCodexModel(next.model);
-      if (PRESET_MODELS.includes(next.model as (typeof PRESET_MODELS)[number])) {
-        setModelChoice(next.model);
-        setCustomModel('');
-      } else {
-        setModelChoice(CUSTOM_MODEL);
-        setCustomModel(next.model);
-      }
+      setModelChoice(next.model);
+      setCustomModel('');
     }
     if (next.customBaseUrl) {
       setCustomBaseUrl(next.customBaseUrl);
@@ -159,6 +165,68 @@ export function CodexManagerModal() {
     }
   }
 
+  function applyFetchedModels(models: string[]) {
+    setAvailableModels(models);
+    setModelsError(null);
+    setModelsStatus(`已获取 ${models.length} 个可用模型`);
+    if (modelChoice !== CUSTOM_MODEL && selectedModel && !models.includes(selectedModel) && models[0]) {
+      setModelChoice(models[0]);
+    }
+  }
+
+  async function refreshModels(nextSource = source) {
+    const seq = ++fetchSeq.current;
+    if (nextSource === 'official') {
+      setAvailableModels([...PRESET_MODELS]);
+      setModelsLoading(false);
+      setModelsError(null);
+      setModelsStatus('官方账号使用常用模型列表');
+      return;
+    }
+
+    setModelsLoading(true);
+    setModelsStatus('正在获取可用模型…');
+    setModelsError(null);
+    try {
+      let models: string[] = [];
+      if (nextSource === 'lumi') {
+        if (demo) {
+          models = [...DEMO_MODELS];
+        } else {
+          const key = await resolveLumiKey();
+          models = await fetchAvailableModelsNative(endpoint, key);
+        }
+      } else {
+        const key = customKey.trim();
+        if (!key) {
+          if (seq !== fetchSeq.current) return;
+          setAvailableModels([...PRESET_MODELS]);
+          setModelsStatus('填写 API Key 后可获取可用模型');
+          setModelsLoading(false);
+          return;
+        }
+        const base = customBaseUrl.trim() || DEFAULT_OPENAI_BASE;
+        if (!/^https?:\/\//i.test(base)) {
+          throw new Error('接口地址需以 http:// 或 https:// 开头');
+        }
+        models = demo ? [...DEMO_MODELS] : await fetchAvailableModelsNative(base, key);
+      }
+      if (seq !== fetchSeq.current) return;
+      applyFetchedModels(models);
+    } catch (error) {
+      if (seq !== fetchSeq.current) return;
+      const message =
+        error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)
+          ? error.message
+          : '暂时无法获取可用模型，可改用自定义模型后继续保存。';
+      setAvailableModels((current) => (current.length > 0 ? current : [...PRESET_MODELS]));
+      setModelsError(message);
+      setModelsStatus('获取可用模型失败');
+    } finally {
+      if (seq === fetchSeq.current) setModelsLoading(false);
+    }
+  }
+
   useEffect(() => {
     void loadState().catch((error: unknown) => {
       showToast(toFriendlyError(error, '读取 Codex 状态失败，请稍后重试。').message, 'error');
@@ -170,6 +238,21 @@ export function CodexManagerModal() {
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (source === 'custom') return;
+    void refreshModels(source);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, endpoint, apiKey, demo]);
+
+  useEffect(() => {
+    if (source !== 'custom') return;
+    const timer = window.setTimeout(() => {
+      void refreshModels('custom');
+    }, 450);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, customKey, customBaseUrl, demo]);
 
   async function withBusy(key: string, task: () => Promise<void>) {
     setBusy(key);
@@ -408,6 +491,7 @@ export function CodexManagerModal() {
                         autoComplete="off"
                         placeholder="粘贴你的 API Key"
                         onChange={(event) => setCustomKey(event.target.value)}
+                        onBlur={() => void refreshModels('custom')}
                       />
                       <button
                         type="button"
@@ -426,6 +510,7 @@ export function CodexManagerModal() {
                       value={customBaseUrl}
                       placeholder="可选，留空则使用官方 OpenAI 地址"
                       onChange={(event) => setCustomBaseUrl(event.target.value)}
+                      onBlur={() => void refreshModels('custom')}
                     />
                   </label>
                 </div>
@@ -433,16 +518,35 @@ export function CodexManagerModal() {
             </section>
 
             <section className="space-y-2">
-              <label className="block rounded-xl border border-line bg-canvas px-3 py-3 text-[12px] font-medium text-ink">
-                默认模型
+              <div className="rounded-xl border border-line bg-canvas px-3 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-[12px] font-medium text-ink">默认模型</div>
+                  <div className="flex items-center gap-2">
+                    <div className="text-[11px] text-muted">
+                      {modelsLoading ? '正在获取可用模型…' : modelsStatus}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-secondary h-8"
+                      disabled={busy !== null || modelsLoading}
+                      onClick={() => void refreshModels(source)}
+                    >
+                      <RefreshCw size={14} className={modelsLoading ? 'animate-spin' : ''} />
+                      {modelsLoading ? '获取中…' : '刷新模型'}
+                    </button>
+                  </div>
+                </div>
                 <select
                   className="input mt-1.5"
-                  value={modelChoice}
+                  value={dropdownModels.includes(modelChoice) || modelChoice === CUSTOM_MODEL ? modelChoice : CUSTOM_MODEL}
                   onChange={(event) => setModelChoice(event.target.value)}
                 >
-                  {PRESET_MODELS.map((model) => (
+                  {dropdownModels.map((model) => (
                     <option key={model} value={model}>
                       {model}
+                      {modelChoice !== CUSTOM_MODEL && selectedModel === model && !availableModels.includes(model)
+                        ? '（当前已选）'
+                        : ''}
                     </option>
                   ))}
                   <option value={CUSTOM_MODEL}>自定义模型</option>
@@ -455,7 +559,8 @@ export function CodexManagerModal() {
                     onChange={(event) => setCustomModel(event.target.value)}
                   />
                 ) : null}
-              </label>
+                {modelsError ? <div className="mt-2 text-[12px] leading-5 text-muted">{modelsError}</div> : null}
+              </div>
 
               <div className="flex items-center gap-3 rounded-xl border border-line bg-canvas px-3 py-3">
                 <div className="min-w-0 flex-1">

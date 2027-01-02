@@ -98,6 +98,10 @@ export async function openCodexTerminalNative(): Promise<ActionResult> {
   return invokeCommand<ActionResult>('open_codex_terminal');
 }
 
+export async function fetchAvailableModelsNative(baseUrl: string, apiKey: string): Promise<string[]> {
+  return invokeCommand<string[]>('fetch_available_models', { baseUrl, apiKey });
+}
+
 export async function startDshWebNative(): Promise<ActionResult> {
   return invokeCommand<ActionResult>('start_dsh_web');
 }
