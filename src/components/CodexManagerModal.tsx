@@ -37,7 +37,7 @@ const SOURCE_CARDS: Array<{
   title: string;
   desc: string;
 }> = [
-  { id: 'lumi', title: 'Lumi 账号', desc: '使用 Lumi 账户余额' },
+  { id: 'lumi', title: '当前账号', desc: '使用当前账户余额' },
   { id: 'official', title: '官方账号', desc: 'ChatGPT 会员账号' },
   { id: 'custom', title: '自有 API Key', desc: '使用指定的密钥' },
 ];
@@ -45,7 +45,7 @@ const SOURCE_CARDS: Array<{
 export function accountSourceLabel(source: CodexAccountSource | null | undefined): string {
   if (source === 'official') return '官方账号';
   if (source === 'custom') return '自有 API Key';
-  if (source === 'lumi') return 'Lumi 账号';
+  if (source === 'lumi') return '当前账号';
   return '尚未选择';
 }
 
@@ -365,7 +365,7 @@ export function CodexManagerModal() {
             <section>
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div className="text-[13px] font-medium text-ink">账号来源</div>
-                <div className="text-[12px] text-muted">当前：{accountSourceLabel(source)}</div>
+                <div className="text-[12px] text-muted">当前来源：{accountSourceLabel(source)}</div>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {SOURCE_CARDS.map((card) => {

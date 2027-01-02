@@ -297,7 +297,7 @@ pub fn open_terminal() -> Result<ActionResult, String> {
     }
     launch_terminal(&exports)?;
     let hint = match source.as_str() {
-        "lumi" => "已打开终端，并准备使用 Lumi 账号运行 Codex。",
+        "lumi" => "已打开终端，并准备使用当前账号运行 Codex。",
         "custom" => "已打开终端，并准备使用自有 API Key 运行 Codex。",
         _ => "已打开终端。运行 codex 后，可使用 ChatGPT 会员账号登录。",
     };

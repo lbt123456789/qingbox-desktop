@@ -115,7 +115,7 @@ pub fn apply_codex_account(
         ok: true,
         message: match source {
             CodexAccountSource::Lumi => {
-                "已切换为 Lumi 账号，并写入本机 Codex 配置。已启用插件已保留。".into()
+                "已切换为当前账号，并写入本机 Codex 配置。已启用插件已保留。".into()
             }
             CodexAccountSource::Official => {
                 "已切换为官方账号。请在终端打开 Codex，使用 ChatGPT 会员账号登录。已启用插件已保留。"
